@@ -1,5 +1,7 @@
+import BitcoinEtfFlowRow from './BitcoinEtfFlowRow.jsx';
 import {thresholdFor,COIN_GROUPS,setDailyMoverSymbols} from './coinThresholds.js';
 import useLiquidityDepth from './useLiquidityDepth.js';
+import useLiquidationLevels from './useLiquidationLevels.js';
 import NetflowLogPanel from './NetflowLogPanel.jsx';
 import React, {useEffect,useRef,useState} from 'react';
 import {COINS,WINDOWS,usd} from './netflow.js';
@@ -9,13 +11,43 @@ import useSpotCatalog from './useSpotCatalog.js';
 import {TRADFI_MARKETS} from './tradFiMarkets.js';
 import './netflow.css';
 const DISPLAY_WINDOWS=[['1m','1 minute · live',1],...WINDOWS];
-const TABLE_COLUMNS=DISPLAY_WINDOWS.length+8;
+const TABLE_COLUMNS=WINDOWS.length+11;
 const CORE_GROUP=COIN_GROUPS[0];
 const CORE_BADGES={BTC:'₿',ETH:'Ξ',BNB:'◆',USDC:'$',XRP:'✕',SOL:'◎'};
+const magnetPrice=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:20});
 
-function NetflowRow({symbol,name=symbol,badge,subtitle,stream,history,book,depthBand,depthError,tick,liveStale,threshold,thresholdLabel}) {
+const LIQUIDATION_STATUS = {
+  loading: 'Loading estimates…',
+  unsupported: 'No model coverage',
+  stale: 'Estimates out of date',
+  unavailable: 'Estimates unavailable',
+};
+
+function LiquidationCell({estimate}) {
+  const status = estimate?.status ?? 'loading';
+  if (status !== 'ready') {
+    return <td className="netflow-liquidation flow-stale">{LIQUIDATION_STATUS[status]}</td>;
+  }
+
+  const reference = magnetPrice.format(estimate.currentPrice);
+  const title = `CoinBoss 1-day model · Ref. ${reference} · Bin width ${magnetPrice.format(estimate.binWidth)} · ${pktDateTime(estimate.updatedAt)}`;
+  return <td className="netflow-liquidation" title={title}>
+    {['short', 'long'].map(side => {
+      const level = estimate.levels[side];
+      const label = side === 'short' ? 'Shorts ↑' : 'Longs ↓';
+      return <div className="netflow-liquidation-line" key={side}>
+        <span>{label}</span>
+        <span>{level ? `${magnetPrice.format(level.price)} · ≈${usd(level.usd, false)}` : '—'}</span>
+      </div>;
+    })}
+  </td>;
+}
+
+function NetflowRow({symbol,name=symbol,badge,subtitle,stream,history,book,depthBand,depthError,liquidation,tick,liveStale,threshold,thresholdLabel}) {
   const band=book?.bands?.find(item=>item.band===depthBand);
   const bookStale=!!depthError||book?.stale||!book?.fetchedAt||tick-book.fetchedAt>25000;
+  const magnet=bookStale?null:band?.liquidityMagnet;
+  const partialBand=band&&(!band.bidComplete||!band.askComplete);
   const liveValue=stream?.lastTrade?stream.net:null;
   const thresholdHit=!liveStale&&stream?.ready&&Number.isFinite(threshold)&&Math.abs(liveValue)>=threshold;
   const flowClass=(value,old)=>old?'flow-stale':value>0?'flow-positive':value<0?'flow-negative':'';
@@ -42,6 +74,13 @@ function NetflowRow({symbol,name=symbol,badge,subtitle,stream,history,book,depth
       <small>{thresholdHit?'THRESHOLD HIT':!stream?.ready?'WAITING / PARTIAL':'ROLLING 60s'}</small>
     </td>
     {depthCell('bid')}{depthCell('ask')}
+    <td className={bookStale?'flow-stale':''}>
+      {magnet?magnetPrice.format(magnet.price):'—'}
+      <small>{bookStale?'STALE / UNAVAILABLE':magnet
+        ?`${magnet.side.toUpperCase()} · ${usd(magnet.notionalUSDT,false)}${partialBand?' · PARTIAL':''}`
+        :partialBand?'PARTIAL BOOK':'NO LEVEL IN BAND'}</small>
+    </td>
+    <LiquidationCell estimate={liquidation} />
     <td className={bookStale?'flow-stale':''}>{Number.isFinite(book?.spreadPct)?book.spreadPct.toFixed(4)+'%':'—'}</td>
     <td className={`netflow-depth-time ${bookStale?'flow-stale':''}`}>
       {book?.fetchedAt?pktDateTime(book.fetchedAt):'Waiting for depth'}
@@ -62,6 +101,9 @@ export default function SpotNetflowPanel({alarmEnabled=false,alarmMessage='',onE
   const [depthBand,setDepthBand]=useState(0.005),depth=useLiquidityDepth();
   const [latestAlarm,setLatestAlarm]=useState(null);
   const [dailyMovers,setDailyMovers]=useState([]),[moversUpdated,setMoversUpdated]=useState(null),[moversError,setMoversError]=useState('');
+  const liquidations = useLiquidationLevels([...catalog.visible, ...dailyMovers.map(mover => mover.symbol)]);
+  const liquidationFor = symbol => liquidations?.rows?.get(symbol) ??
+    (liquidations ? {status:'unavailable'} : undefined);
   const [futuresLive,setFuturesLive]=useState({rows:[],error:''});
   const live=useLiveMinuteFlow(event=>{setLatestAlarm(event);onNetflowAlarm?.(event);},dailyMovers.map(x=>x.symbol)),healthy=live.status==='live';
   const active=useRef(false),controller=useRef();
@@ -112,7 +154,7 @@ export default function SpotNetflowPanel({alarmEnabled=false,alarmMessage='',onE
     const stream=live.rows.find(row=>row.symbol===symbol);
     return <NetflowRow key={symbol} symbol={symbol} badge={badge} subtitle={subtitle} stream={stream}
       history={data?.rows.find(row=>row.symbol===symbol)} book={depth.rows.find(row=>row.symbol===symbol)}
-      depthBand={depthBand} depthError={depth.error} tick={tick}
+      depthBand={depthBand} depthError={depth.error} liquidation={liquidationFor(symbol)} tick={tick}
       liveStale={!healthy||!stream||!!stream.stale||!stream.lastTrade||tick-stream.lastTrade>15000}
       threshold={thresholdFor(symbol)} thresholdLabel={thresholdLabel} />;
   }
@@ -152,6 +194,8 @@ export default function SpotNetflowPanel({alarmEnabled=false,alarmMessage='',onE
         <th>Symbol</th><th>Latest price · USDT</th><th>1m alarm threshold</th><th>1 minute · live</th>
         <th>Buy depth · bids<br/>within −{depthBand*100}%</th>
         <th>Sell depth · asks<br/>within +{depthBand*100}%</th>
+        <th scope="col">Liquidity Magnet</th>
+        <th scope="col">Est. Futures Liquidation<br/>USD · within ±2%</th>
         <th>Spread</th><th>Depth received · PKT</th>
         {WINDOWS.map(([key,label])=><th key={key}>{label}</th>)}<th>Market Cap</th>
       </tr></thead>
@@ -165,7 +209,7 @@ export default function SpotNetflowPanel({alarmEnabled=false,alarmMessage='',onE
           const stream=row?.stream;
           return <NetflowRow key={symbol} symbol={symbol} badge={symbol.slice(0,1)} subtitle={symbol+'USDT'}
             history={row?.history} book={row?.book} stream={stream} depthBand={depthBand} tick={tick}
-            depthError={catalog.detailsError}
+            depthError={catalog.detailsError} liquidation={liquidationFor(symbol)}
             liveStale={catalog.detailsError||!stream?.asOf||stream.stale||tick-stream.asOf>25000}
             thresholdLabel="No alarm configured" />;
         })}
@@ -174,6 +218,7 @@ export default function SpotNetflowPanel({alarmEnabled=false,alarmMessage='',onE
           {catalog.catalogLoading?'Loading Binance pairs…':catalog.catalogStale?'No matches in the available catalog.':'No Binance Spot USDT pairs match your search.'}
         </td></tr>}
       </tbody>
+      <tbody><BitcoinEtfFlowRow /></tbody>
       <tbody>
         <tr className="netflow-group-row"><th colSpan={TABLE_COLUMNS}>Gold · Silver · S&amp;P 500 · Binance Futures USDT perpetuals</th></tr>
         {TRADFI_MARKETS.map(({symbol,name,badge})=>{
@@ -181,6 +226,7 @@ export default function SpotNetflowPanel({alarmEnabled=false,alarmMessage='',onE
           return <NetflowRow key={symbol} symbol={symbol} name={name} badge={badge} subtitle={symbol+'USDT · perpetual'}
             stream={stream} history={data?.futuresRows?.find(row=>row.symbol===symbol)}
             book={depth.futuresRows?.find(row=>row.symbol===symbol)} depthBand={depthBand} depthError={depth.error} tick={tick}
+            liquidation={{status:'unsupported'}}
             liveStale={!!futuresLive.error||!stream?.asOf||stream.stale||tick-stream.asOf>25000}
             thresholdLabel="No alarm configured" />;
         })}
@@ -191,7 +237,8 @@ export default function SpotNetflowPanel({alarmEnabled=false,alarmMessage='',onE
           `${mover.side} · ${mover.changePct>0?'+':''}${mover.changePct.toFixed(2)}% / 24h`,'Daily mover'))}
       </tbody>
     </table></div>
-    <p className="netflow-note">Core spot alarms use ±$5M and daily movers use ±$2M. Gold, Silver and S&amp;P 500 use Binance perpetual prices and flow. Order book depth shows pending orders within the selected band. Netflow shows executed trades. ≥ indicates partial order book coverage.</p>
+    <p className="netflow-note">Core spot alarms use ±$5M and daily movers use ±$2M. Gold, Silver and S&amp;P 500 use Binance perpetual prices and flow. Order book depth shows pending orders within the selected band. Liquidity Magnet shows the price, side and USDT value of the largest visible order-book level in that band. Netflow shows executed trades. ≥ indicates partial order book coverage.</p>
+    <p className="netflow-note">Estimated futures liquidations use the CoinBoss 1-day model. Each row shows the highest estimated USD position value in a price bin within 2% above and below the model reference price. An estimate is a potential position value, and a dash means no positive estimate was available for that side in range.</p>
     <div className="netflow-footer"><span>Green: net buying · Red: net selling · 1m highlight: coin threshold · —: unavailable</span><span>{data?.source || 'Historical windows'}: {stale?'stale / loading':'30s refresh'} · {data?.fetchedAt?pktDateTime(data.fetchedAt):'Waiting'}</span></div>
     <p className="netflow-note">Spot price and 1-minute flow use WebSocket trades, with a verified rolling-60-second REST fallback every 3 seconds if streaming is unavailable. REST loads the recent minute immediately; a fresh WebSocket needs 60 seconds of coverage. Events stay in this browser (latest 100); one event per observed crossing, with a 60-second cooldown per coin and direction. REST mode can detect crossings only at its refresh times. Tracking requires this page to stay open and active. Additional Spot pairs and Futures refresh their 1-minute flow through REST every 10 seconds. Values are USDT ≈ USD, and represent taker buying minus selling, not wallet deposits. {data?.notice}</p>
   </section>;

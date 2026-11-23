@@ -1,3 +1,5 @@
+import {bitcoinEtfFlowPlugin} from './bitcoin-etf-flow-server.mjs';
+import {liquidationMapPlugin} from './liquidation-map-server.mjs';
 import {spotCatalogPlugin} from './spot-catalog-server.mjs';
 import {liquidityDepthPlugin} from './liquidity-depth-server.mjs';
 import {dailyMoversPlugin} from './daily-movers-server.mjs';
@@ -10,5 +12,5 @@ import { marketApiPlugin } from './market-api.mjs';
 import { createIexFlowPlugin } from './alpaca-flow-server.mjs';
 
 export default defineConfig({
-  plugins: [spotCatalogPlugin(), liquidityDepthPlugin(), dailyMoversPlugin(), marketNewsPlugin(), liveRestPlugin(), spotNetflowPlugin(), react(), marketApiPlugin(), createIexFlowPlugin()],
+  plugins: [spotCatalogPlugin(), bitcoinEtfFlowPlugin(), liquidityDepthPlugin(), liquidationMapPlugin(), dailyMoversPlugin(), marketNewsPlugin(), liveRestPlugin(), spotNetflowPlugin(), react(), marketApiPlugin(), createIexFlowPlugin()],
 });

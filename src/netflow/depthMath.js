@@ -1,4 +1,19 @@
 export const DEPTH_BANDS=[0.001,0.005];
+
+function measureBand(levels, side, boundary) {
+ let totalUSDT = 0;
+ let largestLevel = null;
+ for (const {price, qty} of levels) {
+  if (side === 'bid' ? price < boundary : price > boundary) break;
+  const notionalUSDT = price * qty;
+  totalUSDT += notionalUSDT;
+  if (!largestLevel || notionalUSDT > largestLevel.notionalUSDT) {
+   largestLevel = {side, price, notionalUSDT};
+  }
+ }
+ return {totalUSDT, largestLevel};
+}
+
 export function summarizeDepth(book,limit=1000){
  function levels(raw,side){if(!Array.isArray(raw)||!raw.length)throw Error('Missing book side');return raw.map((v,i)=>{const price=Number(v[0]),qty=Number(v[1]);if(!Number.isFinite(price)||!Number.isFinite(qty)||price<=0||qty<=0)throw Error('Invalid book level');if(i&&!(side==='bid'?price<Number(raw[i-1][0]):price>Number(raw[i-1][0])))throw Error('Unsorted book');return {price,qty};});}
  const bids=levels(book.bids,'bid'),asks=levels(book.asks,'ask');
@@ -7,8 +22,12 @@ export function summarizeDepth(book,limit=1000){
  const bands=DEPTH_BANDS.map(band=>{
   const bidFloor=mid*(1-band),askCeiling=mid*(1+band);
   const bidComplete=bids.length<limit||bids.at(-1).price<=bidFloor,askComplete=asks.length<limit||asks.at(-1).price>=askCeiling;
-  const bidUSDT=bids.filter(x=>x.price>=bidFloor).reduce((s,x)=>s+x.price*x.qty,0),askUSDT=asks.filter(x=>x.price<=askCeiling).reduce((s,x)=>s+x.price*x.qty,0);
-  return {band,bidUSDT,askUSDT,bidComplete,askComplete};
+  const bid = measureBand(bids, 'bid', bidFloor);
+  const ask = measureBand(asks, 'ask', askCeiling);
+  const liquidityMagnet = [bid.largestLevel, ask.largestLevel].filter(Boolean).sort((a, b) =>
+   b.notionalUSDT - a.notionalUSDT || Math.abs(a.price - mid) - Math.abs(b.price - mid)
+  )[0] ?? null;
+  return {band,bidUSDT:bid.totalUSDT,askUSDT:ask.totalUSDT,bidComplete,askComplete,liquidityMagnet};
  });
  return {mid,spreadPct,bestBid:bids[0].price,bestAsk:asks[0].price,bidLevels:bids.length,askLevels:asks.length,lastUpdateId:book.lastUpdateId??null,bands};
 }
