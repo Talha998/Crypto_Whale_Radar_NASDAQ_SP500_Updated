@@ -59,7 +59,8 @@
 }
 .netflow-entry-button time { color: #b4c3d5; font-size: 9px; }
 .netflow-saved-log.netflow-confirmed-log table { min-width: 440px; }
-.netflow-confirmed-log .netflow-event-heading > span { color: #b4c3d5; font-size: 12px; }
+.netflow-confirmed-log .netflow-log-actions { align-items: center; }
+.netflow-confirmed-log .netflow-log-actions > span { color: #b4c3d5; font-size: 12px; }
 .netflow-entry-dialog {
   max-width: min(520px, calc(100vw - 32px));
   color: #e7edf5;

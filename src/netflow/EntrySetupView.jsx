@@ -46,12 +46,16 @@ export function EntrySetupDetails({symbol,setup,onClose}) {
   </dialog>;
 }
 
-export function ConfirmedEntryLog({history, alarmEnabled}) {
+export function ConfirmedEntryLog({history, alarmEnabled, onClear}) {
   const {entries, storageError} = history;
   return <section className="netflow-saved-log netflow-confirmed-log" aria-labelledby="confirmed-entry-log-title">
     <div className="netflow-event-heading">
       <h3 id="confirmed-entry-log-title">Confirmed entry signals · Futures 5m</h3>
-      <span>{alarmEnabled ? 'Sound alarm armed' : 'Enable alarm above for sound'}</span>
+      <div className="netflow-log-actions">
+        <span>{alarmEnabled ? 'Sound alarm armed' : 'Enable alarm above for sound'}</span>
+        <button type="button" className="netflow-clear-button" aria-label="Clear confirmed entry signals"
+          onClick={onClear} disabled={!entries.length && !storageError}>Clear</button>
+      </div>
     </div>
     <p>Latest 200 confirmations saved in this browser. Timestamps show when the signal was received.</p>
     {storageError && <p role="status" className="netflow-warning">Confirmed signal history could not be saved in this browser.</p>}
