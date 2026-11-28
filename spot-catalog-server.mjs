@@ -4,7 +4,9 @@ import {createDepthService} from './liquidity-depth-server.mjs';
 import {createNetflowService} from './spot-netflow-server.mjs';
 import {createLiveRestService} from './spot-live-rest-server.mjs';
 
-const PAGE_SIZE=6;
+import {SPOT_DETAILS_BATCH_SIZE,SPOT_PAGE_SIZES} from './src/netflow/spotCatalogLimits.js';
+
+const MAX_CACHED_SYMBOLS=2*SPOT_PAGE_SIZES.at(-1);
 const CATALOG_TTL=15*60*1000;
 
 export function createSpotCatalog({fetcher=fetch,clock=Date.now}={}){
@@ -62,7 +64,7 @@ export function spotCatalogPlugin(){
       }
       services.delete(symbol);
       services.set(symbol,service);
-      if(services.size>30)services.delete(services.keys().next().value);
+      if(services.size>MAX_CACHED_SYMBOLS)services.delete(services.keys().next().value);
       return service;
     }
     server.middlewares.use('/api/spot-catalog',async(req,res)=>{
@@ -72,7 +74,7 @@ export function spotCatalogPlugin(){
     server.middlewares.use('/api/spot-catalog-data',async(req,res)=>{
       if(req.method!=='GET')return send(res,{error:'Method not allowed'},405);
       const requested=[...new Set(new URL(req.url,'http://localhost').searchParams.getAll('symbol'))];
-      if(!requested.length||requested.length>PAGE_SIZE)return send(res,{error:'Invalid symbol count'},400);
+      if(!requested.length||requested.length>SPOT_DETAILS_BATCH_SIZE)return send(res,{error:'Invalid symbol count'},400);
       if(activeRequests>=2)return send(res,{error:'Market data busy. Retrying automatically.'},503);
       activeRequests++;
       try{

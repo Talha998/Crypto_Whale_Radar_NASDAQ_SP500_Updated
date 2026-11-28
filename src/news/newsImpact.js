@@ -1,5 +1,5 @@
 export const NEWS_CATEGORIES=['Tech / Nvidia','Fed / Macro','ETF / Institutions','Regulation','Exchange / Security','Stablecoins','Geopolitics','Coin updates','General markets'];
-const COIN_PATTERNS=[['BTC',/\b(bitcoin|btc)\b/i],['ETH',/\b(ethereum|ether|eth)\b/i],['BNB',/\b(bnb|binance coin)\b/i],['XRP',/\b(xrp|ripple)\b/i],['USDC',/\b(usdc|circle)\b/i],['SOL',/\b(solana|sol)\b/i],['Gold',/\b(gold|bullion|xau)\b/i],['Silver',/\b(silver|xag)\b/i],['SPY / S&P 500',/\b(spy|s&p 500|s&p)\b/i]];
+const COIN_PATTERNS=[['BTC',/\b(bitcoin|btc)\b/i],['ETH',/\b(ethereum|ether|eth)\b/i],['BNB',/\b(bnb|binance coin)\b/i],['XRP',/\b(xrp|ripple)\b/i],['USDC',/\b(usdc|circle)\b/i],['SOL',/\b(solana|sol)\b/i],['DOGE',/\b(dogecoin|doge)\b/i],['ADA',/\b(cardano|ada)\b/i],['LINK',/\b(chainlink)\b|\$link\b/i],['AVAX',/\b(avax)\b|\bavalanche (?:network|blockchain|foundation)\b/i],['SUI',/\bsui\b/i],['Gold',/\b(gold|bullion|xau)\b/i],['Silver',/\b(silver|xag)\b/i],['SPY / S&P 500',/\b(spy|s&p 500|s&p)\b/i]];
 export function newsImpact(title){
  const t=String(title).toLowerCase();
  const coins=COIN_PATTERNS.filter(([,re])=>re.test(t)).map(([coin])=>coin);

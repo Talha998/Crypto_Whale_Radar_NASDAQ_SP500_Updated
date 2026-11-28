@@ -166,6 +166,7 @@ function windowStats(queue, now, windowMs) {
 }
 
 function App() {
+  const [marketNews, setMarketNews] = useState(null);
   const [threshold, setThreshold] = useState(DEFAULT_THRESHOLD);
   const [windowSec, setWindowSec] = useState(DEFAULT_WINDOW);
   const [connected, setConnected] = useState(false);
@@ -313,7 +314,7 @@ function App() {
       setSignalAlarmEnabled(true);
       signalAlarmEnabledRef.current = true;
       netflowAlarmGateRef.current.arm(Date.now());
-      setAlarmMessage('Signal alarm armed · includes per-coin 1-minute netflow thresholds');
+      setAlarmMessage('Signal alarm armed · includes confirmed 5m entries and 1-minute netflow thresholds');
       playAlarmTone(audioContextRef.current, 'BUY');
     } catch (err) {
       setAlarmMessage(err?.message || 'Unable to enable signal alarm');
@@ -381,27 +382,42 @@ function App() {
     }
   };
 
-  const alertSpotNetflow = async (signal) => {
-    if (!signalAlarmEnabledRef.current || !netflowAlarmGateRef.current.accept(signal)) return;
-    const label = `${signal.symbol} · 1m NET ${signal.side === 'BUY' ? 'BUYING' : 'SELLING'} · ${compactUsd(signal.net)}`;
+  const playSignalAlert = async ({label, side, time, body, tag}) => {
+    if (!signalAlarmEnabledRef.current) return;
     try {
       const ctx = audioContextRef.current;
       if (!ctx) throw new Error('Click Enable alarm to allow browser sound');
       if (ctx.state === 'suspended') await ctx.resume();
       if (ctx.state !== 'running') throw new Error('Sound paused by browser; click Enable or Test sound');
       if (!signalAlarmEnabledRef.current) return;
-      playAlarmTone(ctx, signal.side);
-      setAlarmMessage(`Alarm played: ${label} · ${formatPakistanDateTime(signal.time)}`);
+      playAlarmTone(ctx, side);
+      setAlarmMessage(`Alarm played: ${label} · ${formatPakistanDateTime(time)}`);
     } catch (err) { setAlarmMessage(err?.message || 'Sound unavailable; visual alarm shown'); }
     if ('Notification' in window && Notification.permission === 'granted' && signalAlarmEnabledRef.current) {
       try {
-        new Notification(label, {
-          body: `Price ${money(signal.price, priceDigits(signal.price))} USDT · ${formatPakistanDateTime(signal.time)} · Rolling 60-second netflow`,
-          tag: `spot-netflow-${signal.id}`,
-        });
+        new Notification(label, {body, tag});
       } catch { /* Visual alarm remains available. */ }
     }
   };
+
+  const alertSpotNetflow = (signal) => {
+    if (!signalAlarmEnabledRef.current || !netflowAlarmGateRef.current.accept(signal)) return;
+    return playSignalAlert({
+      label: `${signal.symbol} · 1m NET ${signal.side === 'BUY' ? 'BUYING' : 'SELLING'} · ${compactUsd(signal.net)}`,
+      side: signal.side,
+      time: signal.time,
+      body: `Price ${money(signal.price, priceDigits(signal.price))} USDT · ${formatPakistanDateTime(signal.time)} · Rolling 60-second netflow`,
+      tag: `spot-netflow-${signal.id}`,
+    });
+  };
+
+  const alertConfirmedEntry = (entry) => playSignalAlert({
+    label: `${entry.symbol} · ${entry.side} CONFIRMED · Futures 5m`,
+    side: entry.side === 'LONG' ? 'BUY' : 'SELL',
+    time: entry.detectedAt,
+    body: `Setup level ${entry.level} USDT · ${formatPakistanDateTime(entry.detectedAt)}`,
+    tag: `confirmed-entry-${entry.id}`,
+  });
 
   const disableSignalAlarm = () => {
     netflowAlarmGateRef.current.disable();
@@ -681,7 +697,7 @@ function App() {
 
   return (
     <main className="shell">
-      <SpotNetflowPanel alarmEnabled={signalAlarmEnabled} alarmMessage={alarmMessage} onEnableAlarm={enableSignalAlarm} onDisableAlarm={disableSignalAlarm} onTestAlarm={testSignalAlarm} onNetflowAlarm={alertSpotNetflow} />
+      <SpotNetflowPanel news={marketNews} alarmEnabled={signalAlarmEnabled} alarmMessage={alarmMessage} onEnableAlarm={enableSignalAlarm} onDisableAlarm={disableSignalAlarm} onTestAlarm={testSignalAlarm} onNetflowAlarm={alertSpotNetflow} onEntryAlarm={alertConfirmedEntry} />
       <header className="hero">
         <div>
           <div className="eyebrow">REAL-TIME MULTI-COIN WHALE PRESSURE</div>
@@ -983,7 +999,7 @@ function App() {
           <div><strong>Signal laptop alarm</strong><p>Enable it once in the browser. Every whale-pressure signal from any monitored coin then plays a three-tone alert and can also show a desktop notification.</p></div>
         </div>
       </section>
-      <MarketNewsPanel alarmEnabled={signalAlarmEnabled} onNewsSignal={alertMarketNews} />
+      <MarketNewsPanel onFeed={setMarketNews} alarmEnabled={signalAlarmEnabled} onNewsSignal={alertMarketNews} />
     </main>
   );
 }

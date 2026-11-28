@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {COINS} from '../src/netflow/netflow.js';
 import assert from 'node:assert/strict';
 import {mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -28,7 +29,7 @@ test('positive and negative events log independently and a later event adds a ne
 });
 test('subthreshold, contradictory and unsafe event payloads never get logged',async t=>{
  const file=await fixture(t),log=createNetflowLog({file,clock:()=>now});
- for(const patch of [{net:4999999},{net:-6e6},{windowSeconds:300},{symbol:'DOGE'},{price:null},{id:'=HYPERLINK()'}])await assert.rejects(log.append(evt(patch)));
+ for(const patch of [{net:4999999},{net:-6e6},{windowSeconds:300},{symbol:'UNKNOWN'},{price:null},{id:'=HYPERLINK()'}])await assert.rejects(log.append(evt(patch)));
  assert.equal((await log.list()).entries.length,0);
 });
 test('CSV export includes complete durable records with date, time, coin and signs',async t=>{
@@ -53,11 +54,11 @@ test('disk write failure is visible instead of falsely confirming a save',async 
 test('REST event capture invokes durable log callback without depending on browser alarms',async()=>{
  const recorded=[];
  const service=createLiveRestService({clock:()=>now,onEvent:async e=>recorded.push(e),fetcher:async url=>({ok:true,status:200,json:async()=>url.includes('/time')?{serverTime:now}:[{a:1,T:now,p:'100000',q:'60',m:false}]})});
- const response=await service();assert.equal(recorded.length,6);assert.equal(response.logError,'');assert.equal(recorded[0].windowSeconds,60);
+ const response=await service();assert.equal(recorded.length,COINS.length);assert.equal(response.logError,'');assert.equal(recorded[0].windowSeconds,60);
 });
 test('logging failure does not stop live price or threshold alarms',async()=>{
  const service=createLiveRestService({clock:()=>now,onEvent:async()=>{throw Error('disk failed');},fetcher:async url=>({ok:true,status:200,json:async()=>url.includes('/time')?{serverTime:now}:[{a:1,T:now,p:'100000',q:'60',m:false}]})});
- const response=await service();assert.equal(response.stale,false);assert.equal(response.events.length,6);assert.match(response.logError,/save/);
+ const response=await service();assert.equal(response.stale,false);assert.equal(response.events.length,COINS.length);assert.match(response.logError,/save/);
 });
 test('CSV download before the first event is a valid header-only file',async t=>{
  const file=await fixture(t),log=createNetflowLog({file,clock:()=>now});let csv='';

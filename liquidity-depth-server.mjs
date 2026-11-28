@@ -4,14 +4,14 @@ import {TRADFI_SYMBOLS} from './src/netflow/tradFiMarkets.js';
 import {currentDailyMoverSymbols} from './daily-movers-server.mjs';
 import {fetchBinanceMarket, SPOT_MARKET, FUTURES_MARKET} from './binance-market-data.mjs';
 
-export function createDepthService({fetcher=fetch,clock=Date.now,market=SPOT_MARKET,symbols=()=>COINS,limit=1000}={}){
+export function createDepthService({fetcher=fetch,clock=Date.now,market=SPOT_MARKET,symbols=()=>COINS,limit=1000,refreshMs=10000}={}){
   let cached,pending,cacheKey,lastAttempt;
   return async()=>{
     const requested=symbols();
     const key=requested.join(',');
     if(!requested.length)return {rows:[]};
     if(pending)return pending;
-    if(cached && cacheKey===key && clock()-lastAttempt<10000)return cached;
+    if(cached && cacheKey===key && clock()-lastAttempt<refreshMs)return cached;
     lastAttempt=clock();
     pending=Promise.allSettled(requested.map(async symbol=>{
       const book=await fetchBinanceMarket(market,`/depth?symbol=${encodeURIComponent(symbol+'USDT')}&limit=${limit}`,{fetcher,clock});
@@ -24,7 +24,7 @@ export function createDepthService({fetcher=fetch,clock=Date.now,market=SPOT_MAR
         return {...previous,symbol,stale:true,error:'Order book unavailable'};
       });
       cacheKey=key;
-      cached={rows,fetchedAt:clock(),refreshSeconds:10,stale:rows.every(row=>row.stale)};
+      cached={rows,fetchedAt:clock(),refreshSeconds:refreshMs/1000,stale:rows.every(row=>row.stale)};
       return cached;
     }).finally(()=>{pending=null;});
     return pending;
@@ -34,7 +34,7 @@ export function createDepthService({fetcher=fetch,clock=Date.now,market=SPOT_MAR
 export function liquidityDepthPlugin(){
   function attach(server){
     const core=createDepthService();
-    const movers=createDepthService({symbols:currentDailyMoverSymbols,limit:500});
+    const movers=createDepthService({symbols:currentDailyMoverSymbols,limit:500,refreshMs:20000});
     const futures=createDepthService({market:FUTURES_MARKET,symbols:()=>TRADFI_SYMBOLS});
     server.middlewares.use('/api/spot-depth',async(req,res)=>{
       res.setHeader('Content-Type','application/json');

@@ -1,40 +1,48 @@
 import {useEffect, useState} from 'react';
 
+const BATCH_SIZE = 20;
+
 export default function useLiquidationLevels(symbols) {
   const [state, setState] = useState(null);
-  const query = new URLSearchParams([...new Set(symbols)].sort().map(symbol => ['symbol', symbol])).toString();
+  const symbolKey = [...new Set(symbols)].join(',');
 
   useEffect(() => {
-    if (!query) return;
-    let stopped = false;
-    let active;
+    if (!symbolKey) return;
+    const requested = symbolKey.split(',');
+    const lifetime = new AbortController();
+    let timer;
 
     async function load() {
-      if (active) return;
-      active = new AbortController();
-      const timeout = setTimeout(() => active.abort(), 20_000);
-      try {
-        const response = await fetch('/api/liquidation-levels?' + query, {signal: active.signal});
-        if (!response.ok) throw new Error('Liquidation estimates unavailable');
-        const {rows} = await response.json();
-        if (!Array.isArray(rows)) throw new Error('Invalid liquidation response');
-        if (!stopped) setState({query, rows: new Map(rows.map(row => [row.symbol, row]))});
-      } catch {
-        if (!stopped) setState({query, error: true});
-      } finally {
-        clearTimeout(timeout);
-        active = null;
+      for (let offset = 0; offset < requested.length; offset += BATCH_SIZE) {
+        const batch = requested.slice(offset, offset + BATCH_SIZE);
+        const query = new URLSearchParams(batch.map(symbol => ['symbol', symbol]));
+        let rows = [];
+        try {
+          const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(20_000)]);
+          const response = await fetch('/api/liquidation-levels?' + query, {signal});
+          if (!response.ok) throw new Error('Liquidation estimates unavailable');
+          const body = await response.json();
+          if (!Array.isArray(body.rows)) throw new Error('Invalid liquidation response');
+          rows = body.rows;
+        } catch {
+          rows = batch.map(symbol => ({symbol, status:'unavailable'}));
+        }
+        if (lifetime.signal.aborted) return;
+        setState(previous => {
+          const merged = new Map(previous?.key === symbolKey ? previous.rows : null);
+          for (const row of rows) merged.set(row.symbol, row);
+          return {key:symbolKey, rows:merged, loading:offset + batch.length < requested.length};
+        });
       }
+      timer = setTimeout(load, 60_000);
     }
 
     load();
-    const timer = setInterval(load, 60_000);
     return () => {
-      stopped = true;
-      clearInterval(timer);
-      active?.abort();
+      clearTimeout(timer);
+      lifetime.abort();
     };
-  }, [query]);
+  }, [symbolKey]);
 
-  return state?.query === query ? state : null;
+  return state?.key === symbolKey ? state : null;
 }

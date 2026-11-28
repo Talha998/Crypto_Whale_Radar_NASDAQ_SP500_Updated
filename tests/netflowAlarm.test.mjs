@@ -39,5 +39,5 @@ test('each coin and direction can alert independently',()=>{
 });
 test('historical periods, unsupported coins and contradictory directions cannot sound',()=>{
  const gate=new NetflowAlarmGate();gate.arm(99000);
- for(const patch of [{windowSeconds:300},{symbol:'DOGE'},{net:NaN},{side:'SELL'},{time:null},{id:null}])assert.equal(gate.accept(event(patch),100000),false);
+ for(const patch of [{windowSeconds:300},{symbol:'UNKNOWN'},{net:NaN},{side:'SELL'},{time:null},{id:null}])assert.equal(gate.accept(event(patch),100000),false);
 });

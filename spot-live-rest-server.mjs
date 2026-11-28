@@ -1,4 +1,4 @@
-import {thresholdFor} from './src/netflow/coinThresholds.js';
+import {DAILY_MOVERS_PER_SIDE,thresholdFor} from './src/netflow/coinThresholds.js';
 import {createNetflowLog,attachNetflowLog} from './netflow-log-server.mjs';
 import {COINS} from './src/netflow/netflow.js';
 import {isCurrentDailyMover} from './daily-movers-server.mjs';
@@ -100,7 +100,7 @@ export function createLiveRestService({fetcher=fetch,clock=Date.now,onEvent=asyn
     return {rows,events:[...events],logError,fetchedAt:observedAt,ageMs,asOf:end,stale:rows.every(r=>r.stale),source:market===FUTURES_MARKET?'Binance Futures · REST':'Binance Spot · REST fallback · 3s'};
   }
   return async(requestedSymbols=COINS)=>{
-    const symbols=[...new Set(requestedSymbols)].filter(allowedSymbol).slice(0,16);
+    const symbols=[...new Set(requestedSymbols)].filter(allowedSymbol).slice(0,COINS.length + 2*DAILY_MOVERS_PER_SIDE);
     if(!symbols.length) return {rows:[],events:[],fetchedAt:clock(),stale:true,error:'No supported symbols requested'};
     if(cached&&cached.symbols?.join(',')===symbols.join(',')&&clock()-lastAttempt<refreshMs)return cached;
     if(pending)return pending;

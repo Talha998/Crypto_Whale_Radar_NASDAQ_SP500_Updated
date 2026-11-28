@@ -1,5 +1,8 @@
 const MAP_URL = 'https://www.coinboss.com/api/liq-map';
-const MAX_SYMBOLS = 16;
+import {COINS} from './src/netflow/netflow.js';
+import {DAILY_MOVERS_PER_SIDE} from './src/netflow/coinThresholds.js';
+
+const MAX_SYMBOLS = COINS.length + 2 * DAILY_MOVERS_PER_SIDE;
 const CACHE_MS = 60_000;
 const STALE_MS = 30 * 60_000;
 

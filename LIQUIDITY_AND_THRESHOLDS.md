@@ -12,12 +12,17 @@ Stop the previous server, extract this ZIP to a fresh directory, copy your exist
 | Fixed | BNB | ±5,000,000 USDT |
 | Fixed | SOL | ±5,000,000 USDT |
 | Fixed | XRP | ±5,000,000 USDT |
+| Fixed | DOGE | ±5,000,000 USDT |
+| Fixed | ADA | ±5,000,000 USDT |
+| Fixed | LINK | ±5,000,000 USDT |
+| Fixed | AVAX | ±5,000,000 USDT |
+| Fixed | SUI | ±5,000,000 USDT |
 
-All six listed coins use the same fixed threshold. The threshold is visible beside each row and in the summary card.
+All eleven listed coins use the same fixed threshold. The threshold is visible beside each row and in the summary card.
 
 The trigger is the absolute net taker flow, not total turnover: at least $5M net buying or at most -$5M net selling inside the rolling 60-second window. It is USDT (approximately USD) for Binance spot pairs. It is not a claim that flow caused a price move.
 
-The panel also adds the five biggest 24-hour gainers and five biggest 24-hour losers among Binance USDT pairs, refreshed on the Pakistan calendar day. These daily movers must have at least $10M of 24-hour quote volume, and stablecoins, the six core coins and leveraged tokens are excluded. Each mover uses a ±$2M net buying/selling alarm over a rolling 60 seconds. Their live minute flow is shown in the table; historical candles and order-book depth remain limited to the six core coins. The daily list is selected by percentage change, not market capitalization, so it may contain coins of different sizes.
+The panel also adds the ten biggest 24-hour gainers and ten biggest 24-hour losers among Binance USDT pairs, refreshed on the Pakistan calendar day. These daily movers must have at least $10M of 24-hour quote volume, and stablecoins, fixed watchlist coins and leveraged tokens are excluded. Each mover uses a ±$2M net buying/selling alarm over a rolling 60 seconds. The table includes live minute flow, historical netflow, and order-book depth for daily movers. The daily list is selected by percentage change, not market capitalization, so it may contain coins of different sizes.
 
 Both signs trigger the same per-coin rule: netflow >= threshold or <= negative threshold. WebSocket events, REST fallback, sound eligibility, screen events, durable logs and CSV use the same threshold source. The first complete stream minute, deduplication, freshness checks and 60-second same-coin/direction cooldown remain in place. Existing old events retain their historical $5M threshold when that metadata was absent. New logs record the actual coin threshold. Clearing events does not erase saved logs.
 
@@ -50,6 +55,6 @@ If Binance cannot provide a snapshot or enough history for a window, the corresp
 News and impact feeds, prices, historical columns, the REST stream fallback, sound controls, dated event history and full CSV logs remain present. The removed paper-trading lab remains absent.
 
 ## Validation
-The updated focused tests check all six thresholds at $5M, positive and negative alarm crossings, REST minute flow, news impact handling and market instrument handling.
+The updated focused tests check all fixed thresholds at $5M, positive and negative alarm crossings, REST minute flow, news impact handling and market instrument handling.
 
 Binance API reference: https://developers.binance.com/docs/binance-spot-api-docs/rest-api/market-data-endpoints

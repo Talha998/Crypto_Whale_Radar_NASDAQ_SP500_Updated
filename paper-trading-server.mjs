@@ -1,7 +1,8 @@
 import {readFile,writeFile,mkdir,rename} from 'node:fs/promises';
 import {resolve,dirname} from 'node:path';
-import {COINS} from './src/netflow/netflow.js';
 import {STRATEGIES,RULES,parseBars,indicators,signalAt,backtest,qualified,openPaper,exitPaper,stats} from './src/paper/strategies.js';
+
+const PAPER_SYMBOLS = ['BTC', 'ETH', 'BNB', 'USDC', 'XRP', 'SOL'];
 
 export function createPaperService({fetcher=fetch,clock=Date.now,file=resolve('logs/paper-trading.json')}={}){
  const histories=new Map();let state={version:1,mode:'practice',minimum:80,running:true,accounts:{},orders:[]},pending,cache,at=0,storageError='',operation=Promise.resolve();
@@ -29,10 +30,10 @@ export function createPaperService({fetcher=fetch,clock=Date.now,file=resolve('l
  }
  async function refresh(){
   await ready;
-  const results=await Promise.allSettled(COINS.map(async symbol=>({symbol,...await bars(symbol)})));
+  const results=await Promise.allSettled(PAPER_SYMBOLS.map(async symbol=>({symbol,...await bars(symbol)})));
   const rows=[];let changed=false;
-  for(let c=0;c<COINS.length;c++){
-   const r=results[c];if(r.status!=='fulfilled'){rows.push({symbol:COINS[c],error:'Strategy candles unavailable. No new entries.'});continue;}
+  for(let c=0;c<PAPER_SYMBOLS.length;c++){
+   const r=results[c];if(r.status!=='fulfilled'){rows.push({symbol:PAPER_SYMBOLS[c],error:'Strategy candles unavailable. No new entries.'});continue;}
    const {symbol,closed,current,features}=r.value,latest=closed.at(-1);
    for(const strategy of STRATEGIES){
     const key=symbol+'-'+strategy.id,result=backtest(strategy.id,closed,features),eligible=qualified(result,state.minimum);
