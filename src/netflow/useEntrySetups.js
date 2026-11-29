@@ -33,6 +33,29 @@ export default function useEntrySetups(symbols, getContext, tick, onConfirmed) {
   useEffect(() => { alert.current = onConfirmed; }, [onConfirmed]);
 
   useEffect(() => {
+    function syncHistory(event) {
+      if (event.storageArea !== localStorage || (event.key !== HISTORY_KEY && event.key !== null)) return;
+      const nextHistory = loadConfirmationHistory();
+      historyRef.current = nextHistory;
+      setHistory(nextHistory);
+    }
+    window.addEventListener('storage', syncHistory);
+    return () => window.removeEventListener('storage', syncHistory);
+  }, []);
+
+  function saveHistory(entries) {
+    let storageError = false;
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(entries));
+    } catch {
+      storageError = true;
+    }
+    const nextHistory = {entries, storageError};
+    historyRef.current = nextHistory;
+    setHistory(nextHistory);
+  }
+
+  useEffect(() => {
     const previous = previousSetups.current;
     previousSetups.current = setups;
     const {entries} = historyRef.current;
@@ -50,15 +73,7 @@ export default function useEntrySetups(symbols, getContext, tick, onConfirmed) {
     const nextEntries = [...added, ...entries]
       .sort((a, b) => b.detectedAt - a.detectedAt)
       .slice(0, HISTORY_LIMIT);
-    let storageError = false;
-    try {
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(nextEntries));
-    } catch {
-      storageError = true;
-    }
-    const nextHistory = {entries: nextEntries, storageError};
-    historyRef.current = nextHistory;
-    setHistory(nextHistory);
+    saveHistory(nextEntries);
     for (const entry of added) alert.current?.(entry);
   }, [setups]);
 
@@ -131,5 +146,5 @@ export default function useEntrySetups(symbols, getContext, tick, onConfirmed) {
     return setup;
   }
 
-  return {entryFor, history};
+  return {entryFor, history, clearHistory: () => saveHistory([])};
 }

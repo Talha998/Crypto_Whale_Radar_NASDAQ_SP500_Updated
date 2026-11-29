@@ -111,7 +111,7 @@ export default function SpotNetflowPanel({news,alarmEnabled=false,alarmMessage='
     (liquidations && !liquidations.loading ? {status:'unavailable'} : undefined);
   const [futuresLive,setFuturesLive]=useState({rows:[],error:''});
   const live=useLiveMinuteFlow(event=>{setLatestAlarm(event);onNetflowAlarm?.(event);},moverSymbols),healthy=live.status==='live';
-  const {entryFor, history:entryHistory} = useEntrySetups(
+  const {entryFor, history:entryHistory, clearHistory:clearEntryHistory} = useEntrySetups(
     [...catalog.visible, ...moverSymbols, ...TRADFI_MARKETS.map(market=>market.symbol)],
     symbol => {
       const futures = TRADFI_MARKETS.some(market=>market.symbol===symbol);
@@ -198,7 +198,7 @@ export default function SpotNetflowPanel({news,alarmEnabled=false,alarmMessage='
     </div>
     {live.logError&&<p className="netflow-warning" role="status">{live.logError}</p>}
     <NetflowLogPanel revision={live.logRevision} />
-    <ConfirmedEntryLog history={entryHistory} alarmEnabled={alarmEnabled} />
+    <ConfirmedEntryLog history={entryHistory} alarmEnabled={alarmEnabled} onClear={clearEntryHistory} />
     <div className="netflow-depth-controls"><label>Order-book band <select value={depthBand} onChange={e=>setDepthBand(Number(e.target.value))}><option value={0.001}>±0.1% from midpoint</option><option value={0.005}>±0.5% from midpoint</option></select></label><span>Binance Spot / Futures USDT depth · ≥ means partial coverage</span></div>
     {futuresLive.error&&<p role="status" className="netflow-warning">{futuresLive.error}</p>}
     {depth.error&&<p role="status" className="netflow-warning">{depth.error}</p>}
