@@ -58,6 +58,7 @@ export default function BitcoinEtfFlowRow() {
     <td>—</td>{/* Ask depth */}
     <td>—</td>{/* Liquidity Magnet */}
     <td>—</td>{/* Estimated futures liquidations */}
+    <td>—</td>{/* Liquidation providers */}
     <td>—</td>{/* Entry setup */}
     <td>—</td>{/* Depth received */}
     {WINDOWS.map(([key, label]) => {

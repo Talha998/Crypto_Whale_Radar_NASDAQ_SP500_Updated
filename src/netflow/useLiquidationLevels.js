@@ -2,7 +2,7 @@ import {useEffect, useState} from 'react';
 
 const BATCH_SIZE = 20;
 
-export default function useLiquidationLevels(symbols) {
+export default function useLiquidationLevels(symbols, endpoint = '/api/liquidation-levels', batchSize = BATCH_SIZE) {
   const [state, setState] = useState(null);
   const symbolKey = [...new Set(symbols)].join(',');
 
@@ -13,19 +13,26 @@ export default function useLiquidationLevels(symbols) {
     let timer;
 
     async function load() {
-      for (let offset = 0; offset < requested.length; offset += BATCH_SIZE) {
-        const batch = requested.slice(offset, offset + BATCH_SIZE);
+      for (let offset = 0; offset < requested.length; offset += batchSize) {
+        const batch = requested.slice(offset, offset + batchSize);
         const query = new URLSearchParams(batch.map(symbol => ['symbol', symbol]));
         let rows = [];
         try {
           const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(20_000)]);
-          const response = await fetch('/api/liquidation-levels?' + query, {signal});
-          if (!response.ok) throw new Error('Liquidation estimates unavailable');
+          const response = await fetch(endpoint + '?' + query, {signal});
+          if (response.headers.get('content-type')?.includes('text/html')) {
+            throw new Error('Open the app using npm run dev or npm run preview.');
+          }
+          if (!response.ok) throw new Error(`Local liquidation API returned HTTP ${response.status}.`);
           const body = await response.json();
-          if (!Array.isArray(body.rows)) throw new Error('Invalid liquidation response');
-          rows = body.rows;
-        } catch {
-          rows = batch.map(symbol => ({symbol, status:'unavailable'}));
+          if (!Array.isArray(body.rows)) throw new Error('Local liquidation API returned an invalid response.');
+          const received = new Map(body.rows.map(row => [row.symbol, row]));
+          rows = batch.map(symbol => received.get(symbol) ??
+            {symbol, status:'unavailable', reason:'Local liquidation API omitted this symbol.'});
+        } catch (error) {
+          const reason = error.name === 'TimeoutError' ? 'Local liquidation API timed out.'
+            : error instanceof TypeError ? 'Could not reach the local liquidation API.' : error.message;
+          rows = batch.map(symbol => ({symbol, status:'unavailable', reason}));
         }
         if (lifetime.signal.aborted) return;
         setState(previous => {
@@ -42,7 +49,7 @@ export default function useLiquidationLevels(symbols) {
       clearTimeout(timer);
       lifetime.abort();
     };
-  }, [symbolKey]);
+  }, [symbolKey, endpoint, batchSize]);
 
   return state?.key === symbolKey ? state : null;
 }
