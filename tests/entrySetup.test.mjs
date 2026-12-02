@@ -11,7 +11,7 @@ const range = Array.from({length:6},(_,i)=>({
 }));
 const breakout = {high:102, low:99, close:101, closeTime, quoteVolume:1_000, takerBuyQuote:650};
 const breakdown = {...breakout, high:99, low:96, close:97, takerBuyQuote:350};
-const book = {fetchedAt:baseTime, bands:[{band:0.005,bidComplete:true,askComplete:true,bidUSDT:600,askUSDT:400}]};
+const book = {fetchedAt:baseTime, bands:[{band:0.02,bidComplete:true,askComplete:true,bidUSDT:600,askUSDT:400}]};
 const longContext = {symbol:'BTC', crypto:true, book};
 const shortContext = {...longContext, book:{...book,bands:[{...book.bands[0],bidUSDT:400,askUSDT:600}]}};
 

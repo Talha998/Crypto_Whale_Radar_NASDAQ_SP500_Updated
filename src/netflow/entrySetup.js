@@ -1,3 +1,5 @@
+import {DEPTH_BAND,DEPTH_BAND_PERCENT} from './depthMath.js';
+
 export const CANDLE_MS = 300_000;
 export const ENTRY_BATCH_SIZE = 12;
 const RETEST_TOLERANCE = 0.001;
@@ -61,11 +63,11 @@ function marketContext(context, level, now) {
   let depthBias = 0;
   let depth = 'Complete order-book band unavailable';
   const band = !book?.stale && fresh(book?.fetchedAt, now, 25_000)
-    ? book.bands?.find(item => item.band === 0.005) : null;
+    ? book.bands?.find(item => item.band === DEPTH_BAND) : null;
   if (band?.bidComplete && band.askComplete && band.bidUSDT + band.askUSDT > 0) {
     const imbalance = (band.bidUSDT - band.askUSDT) / (band.bidUSDT + band.askUSDT);
     if (Math.abs(imbalance) >= 0.10) depthBias = Math.sign(imbalance);
-    depth = `Dashboard ±0.5% depth · ${(imbalance * 100).toFixed(1)}% bid/ask imbalance`;
+    depth = `Dashboard ±${DEPTH_BAND_PERCENT}% depth · ${(imbalance * 100).toFixed(1)}% bid/ask imbalance`;
   }
   const magnet = band?.liquidityMagnet;
   if (magnet && Math.abs(magnet.price / level - 1) <= 0.002) {

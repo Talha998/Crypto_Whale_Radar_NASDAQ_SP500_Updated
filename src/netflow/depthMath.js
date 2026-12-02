@@ -1,4 +1,5 @@
-export const DEPTH_BANDS=[0.001,0.005];
+export const DEPTH_BAND = 0.02;
+export const DEPTH_BAND_PERCENT = DEPTH_BAND * 100;
 
 function measureBand(levels, side, boundary) {
  let totalUSDT = 0;
@@ -19,15 +20,13 @@ export function summarizeDepth(book,limit=1000){
  const bids=levels(book.bids,'bid'),asks=levels(book.asks,'ask');
  if(bids[0].price>=asks[0].price)throw Error('Crossed order book');
  const mid=(bids[0].price+asks[0].price)/2,spreadPct=(asks[0].price-bids[0].price)/mid*100;
- const bands=DEPTH_BANDS.map(band=>{
-  const bidFloor=mid*(1-band),askCeiling=mid*(1+band);
-  const bidComplete=bids.length<limit||bids.at(-1).price<=bidFloor,askComplete=asks.length<limit||asks.at(-1).price>=askCeiling;
-  const bid = measureBand(bids, 'bid', bidFloor);
-  const ask = measureBand(asks, 'ask', askCeiling);
-  const liquidityMagnet = [bid.largestLevel, ask.largestLevel].filter(Boolean).sort((a, b) =>
-   b.notionalUSDT - a.notionalUSDT || Math.abs(a.price - mid) - Math.abs(b.price - mid)
-  )[0] ?? null;
-  return {band,bidUSDT:bid.totalUSDT,askUSDT:ask.totalUSDT,bidComplete,askComplete,liquidityMagnet};
- });
+ const bidFloor=mid*(1-DEPTH_BAND),askCeiling=mid*(1+DEPTH_BAND);
+ const bidComplete=bids.length<limit||bids.at(-1).price<=bidFloor,askComplete=asks.length<limit||asks.at(-1).price>=askCeiling;
+ const bid = measureBand(bids, 'bid', bidFloor);
+ const ask = measureBand(asks, 'ask', askCeiling);
+ const liquidityMagnet = [bid.largestLevel, ask.largestLevel].filter(Boolean).sort((a, b) =>
+  b.notionalUSDT - a.notionalUSDT || Math.abs(a.price - mid) - Math.abs(b.price - mid)
+ )[0] ?? null;
+ const bands=[{band:DEPTH_BAND,bidUSDT:bid.totalUSDT,askUSDT:ask.totalUSDT,bidComplete,askComplete,liquidityMagnet}];
  return {mid,spreadPct,bestBid:bids[0].price,bestAsk:asks[0].price,bidLevels:bids.length,askLevels:asks.length,lastUpdateId:book.lastUpdateId??null,bands};
 }

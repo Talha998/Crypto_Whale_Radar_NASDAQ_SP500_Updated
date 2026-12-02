@@ -1,6 +1,7 @@
 import BitcoinEtfFlowRow from './BitcoinEtfFlowRow.jsx';
 import {thresholdFor,COIN_GROUPS,DAILY_MOVERS_PER_SIDE,setDailyMoverSymbols} from './coinThresholds.js';
 import useLiquidityDepth from './useLiquidityDepth.js';
+import {DEPTH_BAND,DEPTH_BAND_PERCENT} from './depthMath.js';
 import {LiquidationComparisonCell, LiquidationComparisonNote} from './LiquidationComparison.jsx';
 import useLiquidationLevels from './useLiquidationLevels.js';
 import NetflowLogPanel from './NetflowLogPanel.jsx';
@@ -53,8 +54,8 @@ function LiquidationCell({estimate}) {
   </td>;
 }
 
-function NetflowRow({symbol,name=symbol,badge,subtitle,stream,history,book,depthBand,depthError,liquidation,comparison,tick,liveStale,threshold,thresholdLabel,entry,onEntryDetails}) {
-  const band=book?.bands?.find(item=>item.band===depthBand);
+function NetflowRow({symbol,name=symbol,badge,subtitle,stream,history,book,depthError,liquidation,comparison,tick,liveStale,threshold,thresholdLabel,entry,onEntryDetails}) {
+  const band=book?.bands?.find(item=>item.band===DEPTH_BAND);
   const bookStale=!!depthError||book?.stale||!book?.fetchedAt||tick-book.fetchedAt>25000;
   const magnet=bookStale?null:band?.liquidityMagnet;
   const partialBand=band&&(!band.bidComplete||!band.askComplete);
@@ -109,7 +110,7 @@ export default function SpotNetflowPanel({news,alarmEnabled=false,alarmMessage='
   const [data,setData]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[tick,setTick]=useState(Date.now());
   const catalog=useSpotCatalog(CORE_GROUP.coins);
   const [selected,setSelected]=useState('1m');
-  const [depthBand,setDepthBand]=useState(0.005),depth=useLiquidityDepth();
+  const depth=useLiquidityDepth();
   const [latestAlarm,setLatestAlarm]=useState(null);
   const [dailyMovers,setDailyMovers]=useState([]),[moversUpdated,setMoversUpdated]=useState(null),[moversError,setMoversError]=useState('');
   const moverSymbols = dailyMovers.map(mover => mover.symbol);
@@ -188,7 +189,7 @@ export default function SpotNetflowPanel({news,alarmEnabled=false,alarmMessage='
     const stream=live.rows.find(row=>row.symbol===symbol);
     return <NetflowRow key={symbol} symbol={symbol} badge={badge} subtitle={subtitle} stream={stream}
       history={data?.rows.find(row=>row.symbol===symbol)} book={depth.rows.find(row=>row.symbol===symbol)}
-      depthBand={depthBand} depthError={depth.error} liquidation={liquidationFor(symbol)} comparison={comparison} tick={tick}
+      depthError={depth.error} liquidation={liquidationFor(symbol)} comparison={comparison} tick={tick}
       liveStale={!healthy||!stream||!!stream.stale||!stream.lastTrade||tick-stream.lastTrade>15000}
       threshold={thresholdFor(symbol)} thresholdLabel={thresholdLabel} entry={entryFor(symbol)} onEntryDetails={setEntryDetails} />;
   }
@@ -209,7 +210,7 @@ export default function SpotNetflowPanel({news,alarmEnabled=false,alarmMessage='
     {live.logError&&<p className="netflow-warning" role="status">{live.logError}</p>}
     <NetflowLogPanel revision={live.logRevision} />
     <ConfirmedEntryLog history={entryHistory} alarmEnabled={alarmEnabled} onClear={clearEntryHistory} />
-    <div className="netflow-depth-controls"><label>Order-book band <select value={depthBand} onChange={e=>setDepthBand(Number(e.target.value))}><option value={0.001}>±0.1% from midpoint</option><option value={0.005}>±0.5% from midpoint</option></select></label><span>Binance Spot / Futures USDT depth · ≥ means partial coverage</span></div>
+    <div className="netflow-depth-controls"><span>Order-book band · ±{DEPTH_BAND_PERCENT}% from midpoint</span><span>Binance Spot / Futures USDT depth · ≥ means partial coverage</span></div>
     {futuresLive.error&&<p role="status" className="netflow-warning">{futuresLive.error}</p>}
     {depth.error&&<p role="status" className="netflow-warning">{depth.error}</p>}
     <div className="netflow-catalog-controls">
@@ -232,8 +233,8 @@ export default function SpotNetflowPanel({news,alarmEnabled=false,alarmMessage='
     <div className="netflow-scroll"><table>
       <thead><tr>
         <th>Symbol</th><th>Latest price · USDT</th><th>1m alarm threshold</th><th>1 minute · live</th>
-        <th>Buy depth · bids<br/>within −{depthBand*100}%</th>
-        <th>Sell depth · asks<br/>within +{depthBand*100}%</th>
+        <th>Buy depth · bids<br/>within −{DEPTH_BAND_PERCENT}%</th>
+        <th>Sell depth · asks<br/>within +{DEPTH_BAND_PERCENT}%</th>
         <th scope="col">Liquidity Magnet</th>
         <th scope="col">Est. Futures Liquidation<br/>CoinBoss · USD · within ±2%</th>
         <th scope="col">Est. Futures Liquidation · Providers<br/>USD · within ±2%</th>
@@ -249,7 +250,7 @@ export default function SpotNetflowPanel({news,alarmEnabled=false,alarmMessage='
           const row=catalog.rows.find(entry=>entry.symbol===symbol);
           const stream=row?.stream;
           return <NetflowRow key={symbol} symbol={symbol} badge={symbol.slice(0,1)} subtitle={symbol+'USDT'}
-            history={row?.history} book={row?.book} stream={stream} depthBand={depthBand} tick={tick}
+            history={row?.history} book={row?.book} stream={stream} tick={tick}
             liquidation={liquidationFor(symbol)} comparison={comparison}
             liveStale={!stream?.asOf||stream.stale||tick-stream.asOf>25000}
             thresholdLabel="No alarm configured" entry={entryFor(symbol)} onEntryDetails={setEntryDetails} />;
@@ -266,7 +267,7 @@ export default function SpotNetflowPanel({news,alarmEnabled=false,alarmMessage='
           const stream=futuresLive.rows.find(row=>row.symbol===symbol);
           return <NetflowRow key={symbol} symbol={symbol} name={name} badge={badge} subtitle={symbol+'USDT · perpetual'}
             stream={stream} history={data?.futuresRows?.find(row=>row.symbol===symbol)}
-            book={depth.futuresRows?.find(row=>row.symbol===symbol)} depthBand={depthBand} depthError={depth.error} tick={tick}
+            book={depth.futuresRows?.find(row=>row.symbol===symbol)} depthError={depth.error} tick={tick}
             liquidation={{status:'unsupported'}}
             liveStale={!!futuresLive.error||!stream?.asOf||stream.stale||tick-stream.asOf>25000}
             thresholdLabel="No alarm configured" entry={entryFor(symbol)} onEntryDetails={setEntryDetails} />;

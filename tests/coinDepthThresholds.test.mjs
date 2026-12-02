@@ -28,20 +28,28 @@ test('REST waits for ±$5M for every coin before emitting a minute alarm',async(
  const result=await service();assert.deepEqual(result.events.map(e=>e.symbol).sort(),[...COINS].sort());assert.ok(result.events.every(e=>e.thresholdUSDT===5000000));
 });
 const book={lastUpdateId:12,bids:[['99.99','10'],['99.8','20'],['99','30']],asks:[['100.01','5'],['100.2','10'],['101','15']]};
-test('book depth sums price × quantity inside each mid-price band',()=>{
- const result=summarizeDepth(book,3),half=result.bands.find(b=>b.band===0.005);
- assert.equal(result.mid,100);assert.ok(Math.abs(result.spreadPct-0.02)<1e-8);assert.ok(Math.abs(half.bidUSDT-(999.9+1996))<1e-8);assert.ok(Math.abs(half.askUSDT-(500.05+1002))<1e-8);assert.equal(half.bidComplete,true);assert.equal(half.askComplete,true);
+test('book depth includes the ±2% boundaries and excludes levels beyond them',()=>{
+ const {mid,spreadPct,bands:[band]}=summarizeDepth({
+  bids:[['99.99','10'],['98','20'],['97.99','30']],
+  asks:[['100.01','5'],['102','10'],['102.01','15']],
+ },3);
+ assert.equal(mid,100);
+ assert.ok(Math.abs(spreadPct-0.02)<1e-8);
+ assert.equal(band.band,0.02);
+ assert.ok(Math.abs(band.bidUSDT-(999.9+1960))<1e-8);
+ assert.ok(Math.abs(band.askUSDT-(500.05+1020))<1e-8);
+ assert.equal(band.bidComplete,true);
+ assert.equal(band.askComplete,true);
 });
-test('liquidity magnet ranks visible levels by USDT value within each selected band',()=>{
- const {bands:[narrow,wide]}=summarizeDepth({
-  bids:[['99.99','10'],['99.8','20'],['99','1000']],
-  asks:[['100.01','10'],['100.2','10'],['101','1000']],
+test('liquidity magnet ranks visible levels by USDT value within the ±2% band',()=>{
+ const {bands:[band]}=summarizeDepth({
+  bids:[['99.99','10'],['99','20'],['97','1000']],
+  asks:[['100.01','10'],['101','25'],['103','1000']],
  });
- assert.deepEqual(narrow.liquidityMagnet,{side:'ask',price:100.01,notionalUSDT:100.01*10});
- assert.deepEqual(wide.liquidityMagnet,{side:'bid',price:99.8,notionalUSDT:99.8*20});
+ assert.deepEqual(band.liquidityMagnet,{side:'ask',price:101,notionalUSDT:101*25});
 });
 test('a band with no price levels has no liquidity magnet',()=>{
- const {bands}=summarizeDepth({bids:[['99','10']],asks:[['101','10']]});
+ const {bands}=summarizeDepth({bids:[['97','10']],asks:[['103','10']]});
  assert.ok(bands.every(band=>band.liquidityMagnet===null));
 });
 test('a capped book that does not reach the full band is explicitly partial',()=>{

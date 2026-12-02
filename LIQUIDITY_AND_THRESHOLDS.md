@@ -35,7 +35,7 @@ The new columns show:
 - Bid/ask spread percentage.
 - Snapshot received date/time in Asia/Karachi.
 
-Select ±0.1% or ±0.5% from midpoint. Pending order value is sum(price × quantity) within the band, quoted in USDT (approximately USD). These are snapshots of Binance USDT pairs only. They are not all exchanges combined.
+The dashboard uses a ±2% band from the midpoint. Pending order value is sum(price × quantity) within the band, quoted in USDT (approximately USD). These are snapshots of Binance USDT pairs only. They are not all exchanges combined.
 
 The `/api/spot-depth` Node endpoint requests up to 1,000 bid/ask levels per coin and caches requests across tabs for 10 seconds. The page requests updates every 10 seconds plus provider/network latency. No API key is needed. Rate-limit responses cause a cooldown rather than continuous retries.
 
