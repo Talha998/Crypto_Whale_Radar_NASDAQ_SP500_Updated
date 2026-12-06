@@ -1,3 +1,4 @@
+import {bitcoinNetworkPlugin} from './bitcoin-network-server.mjs';
 import {futuresEntryCandlesPlugin} from './futures-entry-candles-server.mjs';
 import {bitcoinEtfFlowPlugin} from './bitcoin-etf-flow-server.mjs';
 import {liquidationComparisonPlugin} from './liquidation-comparison-server.mjs';
@@ -14,5 +15,5 @@ import { marketApiPlugin } from './market-api.mjs';
 import { createIexFlowPlugin } from './alpaca-flow-server.mjs';
 
 export default defineConfig({
-  plugins: [futuresEntryCandlesPlugin(), spotCatalogPlugin(), bitcoinEtfFlowPlugin(), liquidityDepthPlugin(), liquidationMapPlugin(), liquidationComparisonPlugin(), dailyMoversPlugin(), marketNewsPlugin(), liveRestPlugin(), spotNetflowPlugin(), react(), marketApiPlugin(), createIexFlowPlugin()],
+  plugins: [bitcoinNetworkPlugin(), futuresEntryCandlesPlugin(), spotCatalogPlugin(), bitcoinEtfFlowPlugin(), liquidityDepthPlugin(), liquidationMapPlugin(), liquidationComparisonPlugin(), dailyMoversPlugin(), marketNewsPlugin(), liveRestPlugin(), spotNetflowPlugin(), react(), marketApiPlugin(), createIexFlowPlugin()],
 });

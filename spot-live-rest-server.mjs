@@ -61,7 +61,9 @@ export function createLiveRestService({fetcher=fetch,clock=Date.now,onEvent=asyn
     }
     const price=latest?Number(latest.p):null,lastTrade=latest?Number(latest.T):null;
     if(price!==null&&(!Number.isFinite(price)||price<=0||!Number.isFinite(lastTrade)))throw Error('Invalid price response');
-    return {symbol,net:buy-sell,buy,sell,price,lastTrade,ready:true,remaining:0,asOf:end,tradeCount:trades.length};
+    const startPrice = Number(trades[0]?.p);
+    const priceChangePct = trades.length >= 2 ? (price - startPrice) / startPrice * 100 : null;
+    return {symbol,net:buy-sell,buy,sell,price,lastTrade,priceChangePct,ready:true,remaining:0,asOf:end,tradeCount:trades.length};
   }
   async function refresh(symbols) {
     deadline=Date.now()+25000;

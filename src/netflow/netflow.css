@@ -102,3 +102,51 @@
   text-align: left;
 }
 .netflow-provider-levels .netflow-liquidation-line + .netflow-liquidation-line { margin-top: 2px; }
+
+.btc-network-card {
+  margin: 16px 0;
+  padding: 16px;
+  border: 1px solid #33435b;
+  border-radius: 10px;
+  background: #101b29;
+}
+.btc-network-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  margin-bottom: 14px;
+}
+.btc-network-heading h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.btc-network-heading p, .btc-network-note, .btc-network-clock, .btc-network-metrics small {
+  color: #a9b9cc;
+  font-size: 12px;
+}
+.btc-network-heading p { margin: 6px 0 0; }
+.btc-network-clock time { display: block; color: #e7edf5; }
+.btc-network-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+  gap: 8px;
+}
+.btc-network-metrics > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px;
+  border: 1px solid #2b3a4d;
+  border-radius: 8px;
+  background: #0b1119;
+}
+.btc-network-metrics h4 { margin: 0; font-size: 12px; color: #b9c9dc; }
+.btc-network-metrics strong { font-size: 20px; }
+.btc-network-metrics strong span { font-size: 11px; }
+.btc-network-card time, .btc-network-metrics strong { font-variant-numeric: tabular-nums; }
+.btc-network-metrics .btc-up { color: #64e5ae; }
+.btc-network-metrics .btc-down { color: #ff969c; }
+.btc-network-note { margin: 12px 0 0; }
+.btc-node-totals span { font-weight: 700; white-space: nowrap; }

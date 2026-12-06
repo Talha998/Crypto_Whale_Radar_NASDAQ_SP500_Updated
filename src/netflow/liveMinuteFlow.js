@@ -21,7 +21,7 @@ export class LiveMinuteFlow {
     }
     s.lastId=id;s.price=price;s.lastTrade=time;
     const value=price*qty;if(!Number.isFinite(value)) return null;
-    s.queue.push({time,value,buy:!trade.m});
+    s.queue.push({time,price,value,buy:!trade.m});
     if(trade.m) s.sell+=value;else s.buy+=value;
     return this.evaluate(s,now);
   }
@@ -39,7 +39,10 @@ export class LiveMinuteFlow {
       event={id:`${s.symbol}-${now}-${regime}`,symbol:s.symbol,side:regime>0?'BUY':'SELL',net,buy:s.buy,sell:s.sell,price:s.price,time:now,tradeTime:s.lastTrade,thresholdUSDT,windowSeconds:60,source:'Binance Spot USDT'};
     }
     s.regime=regime;
-    return {symbol:s.symbol,thresholdUSDT,net,buy:s.buy,sell:s.sell,price:s.price,lastTrade:s.lastTrade,ready,remaining:Math.max(0,Math.ceil((LIVE_WINDOW_MS-(now-s.start))/1000)),event};
+    const startPrice = s.queue[s.head]?.price;
+    const priceChangePct = ready && s.queue.length - s.head >= 2 ? (s.price - startPrice) / startPrice * 100 : null;
+    return {symbol:s.symbol,thresholdUSDT,net,buy:s.buy,sell:s.sell,price:s.price,lastTrade:s.lastTrade,
+      priceChangePct,windowEnd:now,ready,remaining:Math.max(0,Math.ceil((LIVE_WINDOW_MS-(now-s.start))/1000)),event};
   }
   snapshot(now=Date.now()) {return this.symbols.map(symbol=>this.evaluate(this.states.get(symbol),now));}
 }

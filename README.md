@@ -1,3 +1,24 @@
+## Bitcoin Network & Market
+
+Find this card near the top of **Cryptocurrency Spot Netflow Statistics**. It shows the latest
+reachable-node snapshot and closest available comparison around 24 hours before that snapshot.
+The node total line counts addresses present only in the latest snapshot (up arrow)
+and addresses present only in the older snapshot (down arrow). Alongside them, Binance Spot shows the latest BTC trade, observed price move over the rolling
+60-second trade window and net aggressive trade pressure. Each reading shows its own time in
+Pakistan time (PKT). The node count is independent of market direction and alerts.
+
+Run locally with Node.js 22.12+ (or Node 20.19+):
+
+```sh
+npm ci
+npm run preview
+```
+
+Open the local address printed by Vite. The ZIP includes the compiled `dist` folder.
+Use `npm run dev` for source edits and `npm run build` to regenerate `dist`.
+The node data route runs with the Node server in dev or preview. Hosting only `dist`
+requires a server exposing the `/api/bitcoin-network` route for the network numbers.
+
 ## New: grouped coin thresholds + order-book depth
 
 BTC/USDC/ETH/BNB/SOL/XRP use fixed ±$5M rolling 60-second alerts. The table also adds the five biggest 24-hour gainers and five biggest 24-hour losers among liquid Binance USDT pairs, refreshed daily; these use ±$2M rolling-minute alerts. Daily movers require at least $10M in 24-hour quote volume. See [LIQUIDITY_AND_THRESHOLDS.md](LIQUIDITY_AND_THRESHOLDS.md).
