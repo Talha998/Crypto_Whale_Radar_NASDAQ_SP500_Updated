@@ -64,3 +64,24 @@
 .news-bell-list li + li { border-top: 1px solid #25374b; }
 .news-bell-list a { color: #e7edf5; }
 .news-bell-list small { color: #a6b8cd; }
+
+.news-bell-widget-left { left: 12px; right: auto; }
+.news-bell-widget-left .news-bell-panel { left: 0; right: auto; }
+.news-bell-widget-left .news-bell-list li { padding: 0; }
+.signal-notification-item {
+  display: grid;
+  width: 100%;
+  gap: 5px;
+  padding: 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.signal-notification-item:hover, .signal-notification-item:focus-visible { background: #132334; }
+.signal-notification-item:focus-visible { outline: 2px solid #6ab0ff; outline-offset: -2px; }
+.signal-notification-summary { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.signal-notification-summary strong:last-child { margin-left: auto; }
+.signal-details-title { scroll-margin-top: 64px; }

@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client';
 import './styles.css';
 import MarketIndicesPanel from './markets/MarketIndicesPanel.jsx';
 import IexTradeFlowPanel from './markets/IexTradeFlowPanel.jsx';
+import SignalNotificationBell from './markets/SignalNotificationBell.jsx';
 import {formatPakistanTime, formatPakistanDateTime} from './markets/pakistanTime.js';
 import {buildUnifiedSignals} from './markets/unifiedSignals.js';
 import {
@@ -187,6 +188,7 @@ function App() {
   const [accountRatio, setAccountRatio] = useState(null);
   const [accountRatioError, setAccountRatioError] = useState('');
   const [accountRatioLoading, setAccountRatioLoading] = useState(true);
+  const signalDetailsRef = useRef(null);
   const latestPriceRef = useRef(new Map());
   const signalAlarmEnabledRef = useRef(false);
   const audioContextRef = useRef(null);
@@ -697,6 +699,11 @@ function App() {
 
   return (
     <main className="shell">
+      <SignalNotificationBell signals={merged} formatNotional={compactUsd} onSelect={key => {
+        setSelectedSignalKey(key);
+        signalDetailsRef.current.focus({preventScroll: true});
+        signalDetailsRef.current.scrollIntoView({block: 'start'});
+      }} />
       <SpotNetflowPanel news={marketNews} alarmEnabled={signalAlarmEnabled} alarmMessage={alarmMessage} onEnableAlarm={enableSignalAlarm} onDisableAlarm={disableSignalAlarm} onTestAlarm={testSignalAlarm} onNetflowAlarm={alertSpotNetflow} onEntryAlarm={alertConfirmedEntry} />
       <header className="hero">
         <div>
@@ -913,7 +920,7 @@ function App() {
 
         <div className="card impact-card">
           <div className="eyebrow">{selectedIsIex ? 'SELECTED IEX ESTIMATED TRADE EVENT' : 'SELECTED WHALE PRESSURE EVENT'}</div>
-          <h2>{selected ? `${selectedIsIex ? selected.index : selected.coin} · ${selected.side}` : 'Waiting for signals'}</h2>
+          <h2 ref={signalDetailsRef} className="signal-details-title" tabIndex={-1}>{selected ? `${selectedIsIex ? selected.index : selected.coin} · ${selected.side}` : 'Waiting for signals'}</h2>
           {selected && selectedIsIex ? (
             <>
               <div className={`whale-banner ${selected.side.toLowerCase()}`}>
