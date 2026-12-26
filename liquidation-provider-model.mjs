@@ -38,7 +38,7 @@ export function coinGeckoModel(data, now) {
       const distance = 1 / leverage - 0.005;
       for (const [side, direction] of [['long', -1], ['short', 1]]) {
         const price = entry * (1 + direction * distance);
-        levels.push({side, price, usd: bar.opened * entry * leverage / WEIGHT});
+        levels.push({side, price, entry, usd: bar.opened * entry * leverage / WEIGHT});
       }
     }
   }

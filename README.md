@@ -1,3 +1,30 @@
+## Binance Futures · Nearby Liquidation Levels
+
+The top panel opens on BTCUSDT. Its searchable coin picker lists active Binance USDT
+perpetual contracts using public Futures data with no API key. Choose a coin to load
+its model, or use the BTC & ETH option for both. The Spot grid loads compact Futures
+totals for the supported coins on the visible page and for daily movers. Levels within 2% of the current mark price are ordered by
+distance. Long levels appear below the mark and short levels above it. Coin and side
+filters narrow the table. The dashboard refreshes approximately every 15 seconds and shows
+the exchange market-data timestamp and the model snapshot in Pakistan time (PKT).
+
+Each selected coin shows the total Long and Short row counts and the sum of estimated notional
+for each side. These totals cover every row across all pages and both sides. The counts represent
+modeled list rows.
+The list-only bias compares the largest individual estimate above and below the mark across
+the full nearby range, including rows on later pages and both sides. It also shows the closest
+level independently. The result describes where the larger modeled liquidation level is.
+Price can still move either way.
+
+Entry prices, liquidation levels and notional are model estimates. The model uses five-minute
+mark price candles, changes in open interest and assumed leverage. Levels touched by later
+mark price candles are removed. Binance's public feed provides aggregate account percentages
+per market. Individual account positions and the number of accounts at a specific liquidation
+price are private.
+
+Run `npm ci`, then `npm run preview`, and open the address printed in the terminal.
+Static hosting needs a Node backend for `/api/position-clusters`.
+
 ## Bitcoin Network & Market
 
 Find this card near the top of **Cryptocurrency Spot Netflow Statistics**. It shows the latest
@@ -243,3 +270,36 @@ clear the old alerts. Use **Clear Signals** at the top of the unified feed to re
 Crypto and IEX histories; live monitoring continues. The session ends when the tab closes
 (subject to browser session-restore behavior and storage quota). See
 [CHANGELOG_SIGNAL_HISTORY.md](./CHANGELOG_SIGNAL_HISTORY.md).
+
+### Spot Market Context
+
+Open **Market Context** under any coin in the Spot Netflow table. Coins without
+a matching Binance USDT perpetual still display Spot metrics. The panel
+compares Binance Spot and USDⓈ-M perpetual taker flow across 30s, 1m, 5m,
+15m, and 1h. The 30s window uses rolling trades and needs 30 seconds of
+continuous collection before showing price change and taker flow. The
+other windows use completed one-minute candles. Open-interest change is
+available from 5m using the exchange's quantity snapshots. The latest
+funding rate is shown separately.
+The Long/Short Account Ratio reports the percentages of Binance Futures
+accounts with net long or net short positions in the selected pair.
+It shows the latest 5-minute snapshot regardless of the selected flow window.
+
+Reported liquidations use the public Binance Futures snapshot stream. The
+server starts collecting when a Market Context panel is first opened and
+collects while the market is active. BTC and ETH stay subscribed until shutdown.
+The window is partial until enough
+seconds or minutes are collected for the selected interval. A stream disconnect resets its coverage. The
+exchange samples these snapshots, so the displayed amounts reflect observed
+fills. Estimated provider levels are displayed below the observed amounts.
+
+Top 50 Market Breadth counts positive, negative, and flat 15-minute returns
+among Binance Spot USDT pairs ranked by trailing 24-hour quote volume.
+Common cash and stablecoin pairs are excluded, and the displayed denominator
+shows how many pairs returned current data.
+
+Run `npm ci` followed by `npm run dev` from the project folder. Open the local
+URL printed by Vite. Market Context needs the app's API middleware, available
+in both the dev server and `npm run preview` after a build. The Binance feeds
+use public endpoints. Existing CoinGlass coverage still uses the optional
+server-side configuration in `.env.example`.

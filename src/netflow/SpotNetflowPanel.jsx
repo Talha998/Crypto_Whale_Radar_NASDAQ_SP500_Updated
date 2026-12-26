@@ -1,3 +1,4 @@
+import {CompactLiquidationTotals} from './PositionClustersPanel.jsx';
 import BitcoinEtfFlowRow from './BitcoinEtfFlowRow.jsx';
 import BitcoinNetworkCard from './BitcoinNetworkCard.jsx';
 import {thresholdFor,COIN_GROUPS,DAILY_MOVERS_PER_SIDE,setDailyMoverSymbols} from './coinThresholds.js';
@@ -16,6 +17,7 @@ import {ConfirmedEntryLog, EntrySetupCell, EntrySetupDetails} from './EntrySetup
 import {SPOT_PAGE_SIZES} from './spotCatalogLimits.js';
 import {TRADFI_MARKETS} from './tradFiMarkets.js';
 import './netflow.css';
+import MarketContext, {MarketBreadth} from './MarketContext.jsx';
 const DISPLAY_WINDOWS=[['1m','1 minute · live',1],...WINDOWS];
 const TABLE_COLUMNS=WINDOWS.length+12;
 const CORE_GROUP=COIN_GROUPS[0];
@@ -55,7 +57,7 @@ function LiquidationCell({estimate}) {
   </td>;
 }
 
-function NetflowRow({symbol,name=symbol,badge,subtitle,stream,history,book,depthError,liquidation,comparison,tick,liveStale,threshold,thresholdLabel,entry,onEntryDetails}) {
+function NetflowRow({symbol,name=symbol,badge,subtitle,stream,history,book,depthError,liquidation,comparison,nearbyTotals,tick,liveStale,threshold,thresholdLabel,entry,onEntryDetails,onMarketContext}) {
   const band=book?.bands?.find(item=>item.band===DEPTH_BAND);
   const bookStale=!!depthError||book?.stale||!book?.fetchedAt||tick-book.fetchedAt>25000;
   const magnet=bookStale?null:band?.liquidityMagnet;
@@ -73,8 +75,15 @@ function NetflowRow({symbol,name=symbol,badge,subtitle,stream,history,book,depth
   };
   return <tr>
     <th scope="row">
-      <span className={`coin-icon coin-${symbol}`}>{badge}</span>{name}
-      {subtitle&&<small className="netflow-symbol-detail">{subtitle}</small>}
+      <span className="netflow-coin-heading">
+        <span><span className={`coin-icon coin-${symbol}`}>{badge}</span>{name}
+          {subtitle&&<small className="netflow-symbol-detail">{subtitle}</small>}
+        </span>
+        <CompactLiquidationTotals totals={nearbyTotals} />
+      </span>
+      {onMarketContext && <button type="button"
+        className="market-context-trigger" aria-label={symbol + " Market Context"}
+        onClick={()=>onMarketContext(symbol)}>Market Context</button>}
     </th>
     <td className={liveStale?'flow-stale':''}>{livePrice(stream?.price)}</td>
     <td className="netflow-threshold">
@@ -115,10 +124,12 @@ export default function SpotNetflowPanel({news,alarmEnabled=false,alarmMessage='
   const [latestAlarm,setLatestAlarm]=useState(null);
   const [dailyMovers,setDailyMovers]=useState([]),[moversUpdated,setMoversUpdated]=useState(null),[moversError,setMoversError]=useState('');
   const moverSymbols = dailyMovers.map(mover => mover.symbol);
+  const nearbyLiquidations = useLiquidationLevels([...catalog.visible, ...moverSymbols], '/api/binance-nearby-totals', 8);
   const providerTotals = useLiquidationLevels([...catalog.visible, ...moverSymbols], '/api/liquidation-comparison', 6);
   const comparison = providerTotals ?? {rows: new Map()};
   const liquidations = useLiquidationLevels([...catalog.visible, ...moverSymbols]);
   const [entryDetails,setEntryDetails]=useState(null);
+  const [marketContext,setMarketContext]=useState(null);
   const liquidationFor = symbol => liquidations?.rows?.get(symbol) ??
     (liquidations && !liquidations.loading ? {status:'unavailable'} : undefined);
   const [futuresLive,setFuturesLive]=useState({rows:[],error:''});
@@ -186,13 +197,24 @@ export default function SpotNetflowPanel({news,alarmEnabled=false,alarmMessage='
   });
   const label=DISPLAY_WINDOWS.find(w=>w[0]===selected)?.[1];
   const cellStale=(row,key)=>key==='1m'?!healthy||!!row.stream?.stale:stale||!!row.error;
+  const isSpotStreamStale = stream => !healthy || !stream || !!stream.stale
+    || !stream.lastTrade || tick - stream.lastTrade > 15000;
+  const marketContextLive = live.rows.find(row => row.symbol === marketContext);
+  const marketContextCatalog = catalog.rows.find(row => row.symbol === marketContext)?.stream;
+  const marketContextStream = marketContextLive?.lastTrade ? marketContextLive : marketContextCatalog;
+  const marketContextPriceStale = marketContextStream === marketContextLive
+    ? isSpotStreamStale(marketContextStream)
+    : !marketContextStream?.lastTrade || !!marketContextStream.stale || tick - marketContextStream.lastTrade > 25000;
   function renderSpotRow(symbol,badge,subtitle,thresholdLabel){
     const stream=live.rows.find(row=>row.symbol===symbol);
+    const nearbyTotals = nearbyLiquidations?.rows.get(symbol)?.totals;
     return <NetflowRow key={symbol} symbol={symbol} badge={badge} subtitle={subtitle} stream={stream}
+      nearbyTotals={nearbyTotals}
       history={data?.rows.find(row=>row.symbol===symbol)} book={depth.rows.find(row=>row.symbol===symbol)}
       depthError={depth.error} liquidation={liquidationFor(symbol)} comparison={comparison} tick={tick}
-      liveStale={!healthy||!stream||!!stream.stale||!stream.lastTrade||tick-stream.lastTrade>15000}
-      threshold={thresholdFor(symbol)} thresholdLabel={thresholdLabel} entry={entryFor(symbol)} onEntryDetails={setEntryDetails} />;
+      liveStale={isSpotStreamStale(stream)}
+      threshold={thresholdFor(symbol)} thresholdLabel={thresholdLabel} entry={entryFor(symbol)} onEntryDetails={setEntryDetails}
+      onMarketContext={setMarketContext} />;
   }
   return <section className="netflow-panel" aria-label="Cryptocurrency Spot Netflow Statistics">
     <div className="netflow-heading"><div><span className="netflow-eyebrow">SPOT MONEY FLOW · BINANCE USDT MARKETS</span><h2>Cryptocurrency Spot Netflow Statistics</h2><p>Binance Spot · live USDT prices &amp; rolling 60-second flow <span className={`netflow-status ${healthy?'':'waiting'}`}>{healthy?`LIVE · ${live.transport}`:live.status.toUpperCase()}</span></p><p className="netflow-clock">{pktDateTime(tick)}</p></div><button onClick={refresh} disabled={busy}>{busy?'Updating history…':'Refresh history'}</button></div>
@@ -215,6 +237,7 @@ export default function SpotNetflowPanel({news,alarmEnabled=false,alarmMessage='
     <div className="netflow-depth-controls"><span>Order-book band · ±{DEPTH_BAND_PERCENT}% from midpoint</span><span>Binance Spot / Futures USDT depth · ≥ means partial coverage</span></div>
     {futuresLive.error&&<p role="status" className="netflow-warning">{futuresLive.error}</p>}
     {depth.error&&<p role="status" className="netflow-warning">{depth.error}</p>}
+    <MarketBreadth />
     <div className="netflow-catalog-controls">
       <label htmlFor="netflow-coin-search">Search Spot coins</label>
       <input id="netflow-coin-search" type="search" value={catalog.query} placeholder="BTC, ADA, DOGEUSDT"
@@ -252,10 +275,12 @@ export default function SpotNetflowPanel({news,alarmEnabled=false,alarmMessage='
           const row=catalog.rows.find(entry=>entry.symbol===symbol);
           const stream=row?.stream;
           return <NetflowRow key={symbol} symbol={symbol} badge={symbol.slice(0,1)} subtitle={symbol+'USDT'}
+            nearbyTotals={nearbyLiquidations?.rows.get(symbol)?.totals}
             history={row?.history} book={row?.book} stream={stream} tick={tick}
             liquidation={liquidationFor(symbol)} comparison={comparison}
             liveStale={!stream?.asOf||stream.stale||tick-stream.asOf>25000}
-            thresholdLabel="No alarm configured" entry={entryFor(symbol)} onEntryDetails={setEntryDetails} />;
+            thresholdLabel="No alarm configured" entry={entryFor(symbol)} onEntryDetails={setEntryDetails}
+            onMarketContext={setMarketContext} />;
         })}
         {catalog.detailsLoading&&<tr><td colSpan={TABLE_COLUMNS} role="status">Loading market data for this page…</td></tr>}
         {!catalog.visible.length&&<tr><td colSpan={TABLE_COLUMNS} role="status">
@@ -282,6 +307,10 @@ export default function SpotNetflowPanel({news,alarmEnabled=false,alarmMessage='
       </tbody>
     </table></div>
     <LiquidationComparisonNote />
+    {marketContext && <MarketContext key={marketContext} symbol={marketContext}
+      spotStream={marketContextStream} spotPriceStale={marketContextPriceStale}
+      model={liquidationFor(marketContext)} comparison={comparison.rows.get(marketContext)}
+      onClose={()=>setMarketContext(null)} />}
     {entryDetails && <EntrySetupDetails symbol={entryDetails} setup={entryFor(entryDetails)} onClose={()=>setEntryDetails(null)} />}
     <p className="netflow-note">Core spot alarms use ±$5M and daily movers use ±$2M. Gold, Silver and S&amp;P 500 use Binance perpetual prices and flow. Order book depth shows pending orders within the selected band. Liquidity Magnet shows the price, side and USDT value of the largest visible order-book level in that band. Netflow shows executed trades. ≥ indicates partial order book coverage.</p>
     <p className="netflow-note">Estimated futures liquidations use the CoinBoss 1-day map, with a labeled 7-day fallback when available. Each row shows the highest estimated USD position value in a price bin within 2% above and below the model reference price. An estimate is a potential position value, and a dash means no positive estimate was available for that side in range.</p>

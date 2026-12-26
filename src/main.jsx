@@ -1,3 +1,4 @@
+import PositionClustersPanel from './netflow/PositionClustersPanel.jsx';
 import MarketNewsPanel from './news/MarketNewsPanel.jsx';
 import {NetflowAlarmGate} from './netflow/netflowAlarm.js';
 import SpotNetflowPanel from './netflow/SpotNetflowPanel.jsx';
@@ -699,6 +700,7 @@ function App() {
 
   return (
     <main className="shell">
+      <PositionClustersPanel />
       <SignalNotificationBell signals={merged} formatNotional={compactUsd} onSelect={key => {
         setSelectedSignalKey(key);
         signalDetailsRef.current.focus({preventScroll: true});
