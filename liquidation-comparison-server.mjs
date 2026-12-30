@@ -178,7 +178,7 @@ export function createProviderTotalsService({key, fetcher = fetch, clock = Date.
     });
   }
 
-  return async symbols => {
+  return async (symbols, {includeWhaleRows = false} = {}) => {
     const glassPromise = loadGlass();
     return Promise.all(symbols.map(async symbol => {
       const [geckoMap, cmcMap, glass] = await Promise.all([futuresModel(symbol), cmc(symbol), glassPromise]);
@@ -191,6 +191,12 @@ export function createProviderTotalsService({key, fetcher = fetch, clock = Date.
         glass: glassMap ? strongestLiquidationLevels(glassMap)
           : {status: glass.status === 'ready' ? 'noPositions' : glass.status},
       };
+      if (includeWhaleRows && glassMap) {
+        providers.glass.rows = glassMap.levels.map(level => ({
+          ...level,
+          distancePct: Math.abs(level.price - glassMap.mark) / glassMap.mark * 100,
+        })).sort((a, b) => a.distancePct - b.distancePct || b.usd - a.usd);
+      }
       return {symbol, ...total, providers, status: total ? 'ready' : 'unavailable'};
     }));
   };
@@ -210,13 +216,14 @@ export function liquidationComparisonPlugin() {
         res.end(JSON.stringify({error: 'Method not allowed'}));
         return;
       }
-      const symbols = [...new Set(new URL(req.url ?? '/', 'http://localhost').searchParams.getAll('symbol'))];
-      if (!symbols.length || symbols.length > MAX_BATCH || symbols.some(symbol => !/^[A-Z0-9]{1,20}$/.test(symbol))) {
+      const params = new URL(req.url ?? '/', 'http://localhost').searchParams;
+      const symbols = [...new Set(params.getAll('symbol'))];
+      if (!symbols.length || symbols.length > MAX_BATCH || symbols.some(symbol => !/^[\p{L}0-9]{1,40}$/u.test(symbol))) {
         res.statusCode = 400;
         res.end(JSON.stringify({error: 'Invalid symbols'}));
         return;
       }
-      res.end(JSON.stringify({rows: await load(symbols)}));
+      res.end(JSON.stringify({rows: await load(symbols, {includeWhaleRows: params.get('includeWhaleRows') === '1'})}));
     });
   }
   return {name: 'liquidation-comparison', configureServer: attach, configurePreviewServer: attach};

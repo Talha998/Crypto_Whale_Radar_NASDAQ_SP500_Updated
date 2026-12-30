@@ -48,10 +48,31 @@
   padding: 10px;
 }
 .position-clusters-footer nav { justify-content: flex-end; }
-.position-clusters-bias {
+.position-clusters-insights {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
   border-top: 1px solid #27394c;
   margin-top: 10px;
   padding-top: 10px;
+}
+.position-clusters-whales {
+  border-left: 1px solid #27394c;
+  padding-left: 12px;
+}
+.position-clusters-whales details { margin-top: 6px; font-size: .85rem; }
+.position-clusters-whales summary { cursor: pointer; }
+.position-clusters-whale-scroll { margin-top: 6px; overflow: auto; max-height: 20rem; }
+.position-clusters-whales .netflow-liquidation-source-label { font-size: .85rem; }
+
+@media (max-width: 640px) {
+  .position-clusters-insights { grid-template-columns: minmax(0, 1fr); }
+  .position-clusters-whales {
+    border-left: 0;
+    border-top: 1px solid #27394c;
+    padding: 10px 0 0;
+  }
 }
 .position-clusters-bias .up { color: #76e7b3; }
 .position-clusters-bias .down { color: #ff9d9d; }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {activeUsdtPerpetualCoins, createBinanceNearbyService, nearestBinanceLevels, summarizeNearbyLevels} from '../position-clusters-server.mjs';
 
-test('shows nearest Binance estimates within 2% and drops crossed thresholds', () => {
+test('includes estimates beyond 2% and drops crossed thresholds', () => {
   const map = {
     updatedAt: 20,
     levels: [
@@ -19,6 +19,7 @@ test('shows nearest Binance estimates within 2% and drops crossed thresholds', (
   assert.deepEqual(rows.map(({side, price, entry, distancePct, usd}) => [side, price, entry, distancePct, usd]), [
     ['short', 101, 99, 1, 50_000],
     ['long', 98, 103, 2, 20_000],
+    ['long', 97.99, 103, Math.abs(97.99 - 100), 20_000],
   ]);
   assert.ok(rows.every(row => !('wallets' in row)));
 });
@@ -56,7 +57,7 @@ test('loads BTC by default and caches eligible contracts independently', async (
       }
       if (url.pathname.endsWith('markPriceKlines')) return Response.json(candles);
       return Response.json(Array.from({length: 16}, (_, i) => ({
-        symbol, timestamp: start + i * bar, sumOpenInterest: i === 15 ? '5000' : '1000',
+        symbol, timestamp: start + i * bar, sumOpenInterest: String(1000 + i + (i === 15 ? 4000 : 0)),
       })));
     },
   });
@@ -71,7 +72,13 @@ test('loads BTC by default and caches eligible contracts independently', async (
   assert.equal(sol.status, 'ready');
   assert.equal(sol.mark, 100);
   assert.ok(sol.rows.length > 0);
-  assert.ok(sol.rows.every(row => row.distancePct <= 2 && row.entry === 100));
+  assert.ok(sol.rows.every(row => row.entry === 100));
+  assert.ok(sol.rows.some(row => row.distancePct > 2));
+  const nearby = await load(['SOL'], {nearbyOnly: true});
+  assert.equal(snapshot.bandPct, null);
+  assert.equal(nearby.bandPct, 2);
+  assert.ok(nearby.coins[0].rows.every(row => row.distancePct <= 2));
+  assert.ok(sol.rows.find(row => row.id === nearby.coins[0].rows[0].id).usd > nearby.coins[0].rows[0].usd);
   assert.equal(eth.status, 'markUnavailable');
   assert.equal(unsupported.status, 'unsupported');
   assert.equal(calls.length, 10);

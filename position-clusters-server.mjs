@@ -10,8 +10,8 @@ const REFRESH_MS = 15_000;
 const MAX_MARK_AGE_MS = 90_000;
 export const NEAR_BAND_PCT = 2;
 
-export function nearestBinanceLevels(map, mark, candles = []) {
-  const band = mark * NEAR_BAND_PCT / 100;
+export function nearestBinanceLevels(map, mark, candles = [], bandPct = Infinity) {
+  const band = mark * bandPct / 100;
   let highest = mark;
   let lowest = mark;
 
@@ -104,12 +104,13 @@ export function createBinanceNearbyService({fetcher = fetch, clock = Date.now} =
     });
   }
 
-  function loadCoin(coin) {
-    return cached('snapshot:' + coin, REFRESH_MS, async () => {
+  function loadCoin(coin, nearbyOnly) {
+    const scope = nearbyOnly ? 'nearby' : 'all';
+    return cached('snapshot:' + scope + ':' + coin, REFRESH_MS, async () => {
       const symbol = coin + 'USDT';
       const query = '?' + new URLSearchParams({symbol});
       const [tickerResult, historyResult] = await Promise.allSettled([
-        market(FUTURES_MARKET, '/premiumIndex' + query),
+        cached('mark:' + coin, REFRESH_MS, () => market(FUTURES_MARKET, '/premiumIndex' + query)),
         cached('history:' + coin, HISTORY_TTL_MS, () => Promise.all([
           market(FUTURES_MARKET, '/markPriceKlines' + query + '&interval=5m&limit=289'),
           market(BINANCE_DATA, '/openInterestHist' + query + '&period=5m&limit=289'),
@@ -124,9 +125,10 @@ export function createBinanceNearbyService({fetcher = fetch, clock = Date.now} =
           !Number.isFinite(markTime) || markTime < now - MAX_MARK_AGE_MS || markTime > now + 60_000) {
         return {coin, status: 'markUnavailable', rows: []};
       }
-      const map = binanceLiquidationModel(candles, interest, symbol, now);
+      const map = binanceLiquidationModel(candles, interest, symbol, now, {includeSmallLevels: !nearbyOnly});
       if (!map) return {coin, status: 'modelUnavailable', mark, markTime, rows: []};
-      const rows = nearestBinanceLevels(map, mark, candles.filter(Array.isArray));
+      const rows = nearestBinanceLevels(map, mark, candles.filter(Array.isArray),
+        nearbyOnly ? NEAR_BAND_PCT : Infinity);
       return {
         coin, status: 'ready', mark, markTime, modelTime: map.updatedAt,
         rows, summary: summarizeNearbyLevels(rows),
@@ -134,13 +136,13 @@ export function createBinanceNearbyService({fetcher = fetch, clock = Date.now} =
     });
   }
 
-  async function load(requested = ['BTC']) {
+  async function load(requested = ['BTC'], {nearbyOnly = false} = {}) {
     const {coins} = await catalog();
     const supported = new Set(coins);
     return {
-      bandPct: NEAR_BAND_PCT,
+      bandPct: nearbyOnly ? NEAR_BAND_PCT : null,
       coins: await Promise.all(requested.map(coin => supported.has(coin)
-        ? loadCoin(coin) : {coin, status: 'unsupported', rows: []})),
+        ? loadCoin(coin, nearbyOnly) : {coin, status: 'unsupported', rows: []})),
     };
   }
 
@@ -180,7 +182,7 @@ export function positionClustersPlugin() {
     route('/api/binance-futures-coins', catalog);
     route('/api/position-clusters', symbols => load(symbols.length ? symbols : undefined));
     route('/api/binance-nearby-totals', async symbols => {
-      const {coins} = await load(symbols);
+      const {coins} = await load(symbols, {nearbyOnly: true});
       return {rows: coins.map(({coin, status, summary}) => ({symbol: coin, status, totals: summary?.totals}))};
     });
   }

@@ -117,3 +117,20 @@ test('uses aligned Binance data after a CoinGecko 403 and identifies the fallbac
   assert.ok(row.providers.gecko.levels.long.usd > 0);
   assert.deepEqual(row.sources.map(item => item.source), ['Binance model (fallback)']);
 });
+
+test('returns every tracked position for the selected coin without widening comparison totals', async () => {
+  const load = createProviderTotalsService({
+    key: 'test-key', clock: () => now,
+    fetcher: async url => url.includes('coinglass.com') ? Response.json({code: '0', data: [
+      base,
+      {...base, liq_price: 105, position_size: -20, position_value_usd: 25},
+      {...base, liq_price: 99, position_value_usd: 10},
+      {...base, symbol: 'ETH'},
+    ]}) : new Response(null, {status: 404}),
+  });
+  const [btc, eth] = await load(['BTC', 'ETH'], {includeWhaleRows: true});
+  assert.deepEqual(btc.providers.glass.rows.map(({price}) => price), [99, 98, 105]);
+  assert.equal(eth.providers.glass.rows.length, 1);
+  assert.deepEqual(btc.totals, {long: 2_000_010, short: 0});
+  assert.equal((await load(['BTC']))[0].providers.glass.rows, undefined);
+});

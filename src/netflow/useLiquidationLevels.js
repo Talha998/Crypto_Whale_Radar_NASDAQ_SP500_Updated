@@ -19,7 +19,9 @@ export default function useLiquidationLevels(symbols, endpoint = '/api/liquidati
         let rows = [];
         try {
           const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(20_000)]);
-          const response = await fetch(endpoint + '?' + query, {signal});
+          const url = new URL(endpoint, window.location.origin);
+          for (const [key, value] of query) url.searchParams.append(key, value);
+          const response = await fetch(url, {signal});
           if (response.headers.get('content-type')?.includes('text/html')) {
             throw new Error('Open the app using npm run dev or npm run preview.');
           }

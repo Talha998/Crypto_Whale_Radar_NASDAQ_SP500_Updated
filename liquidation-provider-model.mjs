@@ -7,7 +7,7 @@ function fresh(timestamp, now) {
     timestamp >= now - 20 * 60_000 && timestamp <= now + BAR_MS;
 }
 
-export function coinGeckoModel(data, now) {
+export function coinGeckoModel(data, now, {includeSmallLevels = false} = {}) {
   const fields = ['times', 'high', 'low', 'close', 'oi_open', 'oi_close'];
   const length = data?.times?.length;
   if (!length || !fields.every(field => Array.isArray(data[field]) && data[field].length === length) ||
@@ -28,7 +28,7 @@ export function coinGeckoModel(data, now) {
 
   const closed = data.forming ? bars.slice(0, -1) : bars;
   const cutoffIndex = Math.ceil(closed.length * 0.8) - 1;
-  const cutoff = Math.max(0, closed.map(bar => bar.opened).sort((a, b) => a - b)[cutoffIndex]);
+  const cutoff = includeSmallLevels ? 0 : Math.max(0, closed.map(bar => bar.opened).sort((a, b) => a - b)[cutoffIndex]);
   let levels = [];
   for (const bar of bars) {
     levels = levels.filter(level => level.side === 'long' ? bar.low > level.price : bar.high < level.price);
@@ -100,7 +100,7 @@ export function strongestLiquidationLevels(map) {
   return {status: 'ready', mark, updatedAt: map.updatedAt, levels};
 }
 
-export function binanceLiquidationModel(candles, interest, symbol, now) {
+export function binanceLiquidationModel(candles, interest, symbol, now, options) {
   if (!Array.isArray(candles) || !Array.isArray(interest)) return null;
   const quantityAt = new Map();
   for (const point of interest) {
@@ -128,6 +128,6 @@ export function binanceLiquidationModel(candles, interest, symbol, now) {
     series.oi_close.push(quantityAt.get(end + 1));
   }
 
-  const map = coinGeckoModel({...series, data_to_ms: series.times.at(-1) + BAR_MS}, now);
+  const map = coinGeckoModel({...series, data_to_ms: series.times.at(-1) + BAR_MS}, now, options);
   return map ? {...map, source: 'Binance model (fallback)'} : null;
 }

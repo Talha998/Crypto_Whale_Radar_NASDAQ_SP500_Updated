@@ -1,10 +1,11 @@
-## Binance Futures · Nearby Liquidation Levels
+## Binance Futures · Liquidation Levels
 
 The top panel opens on BTCUSDT. Its searchable coin picker lists active Binance USDT
 perpetual contracts using public Futures data with no API key. Choose a coin to load
 its model, or use the BTC & ETH option for both. The Spot grid loads compact Futures
-totals for the supported coins on the visible page and for daily movers. Levels within 2% of the current mark price are ordered by
-distance. Long levels appear below the mark and short levels above it. Coin and side
+totals within 2% of mark price for the supported coins on the visible page and for daily movers.
+The top panel shows all available model rows, ordered by distance from the current mark price, including
+rows beyond 2% and smaller positive open-interest changes. All matching rows are displayed by default. Long levels appear below the mark and short levels above it. Coin and side
 filters narrow the table. The dashboard refreshes approximately every 15 seconds and shows
 the exchange market-data timestamp and the model snapshot in Pakistan time (PKT).
 
@@ -12,9 +13,11 @@ Each selected coin shows the total Long and Short row counts and the sum of esti
 for each side. These totals cover every row across all pages and both sides. The counts represent
 modeled list rows.
 The list-only bias compares the largest individual estimate above and below the mark across
-the full nearby range, including rows on later pages and both sides. It also shows the closest
+all available levels, including rows on later pages and both sides. It also shows the closest
 level independently. The result describes where the larger modeled liquidation level is.
-Price can still move either way.
+Price can still move either way. The adjacent CoinGlass card follows the same coin selection and lists
+tracked Hyperliquid positions when `COINGLASS_API_KEY` is configured. The comparison band total uses
+estimates within ±2% of its reference price.
 
 Entry prices, liquidation levels and notional are model estimates. The model uses five-minute
 mark price candles, changes in open interest and assumed leverage. Levels touched by later
@@ -22,7 +25,7 @@ mark price candles are removed. Binance's public feed provides aggregate account
 per market. Individual account positions and the number of accounts at a specific liquidation
 price are private.
 
-Run `npm ci`, then `npm run preview`, and open the address printed in the terminal.
+Run `npm ci`, `npm run build`, then `npm run preview`, and open the address printed in the terminal.
 Static hosting needs a Node backend for `/api/position-clusters`.
 
 ## Bitcoin Network & Market
